@@ -1,5 +1,7 @@
 # Simplified Trading Bot (Binance Futures Testnet)
 
+🌐 **Live Demo**: [binance-futures-testnet-trading-bot](https://krrish41.github.io/binance-futures-testnet-trading-bot/)
+
 Small Python CLI application for placing USD-M Futures orders on the Binance Futures Testnet using signed REST calls.
 
 ## Features
