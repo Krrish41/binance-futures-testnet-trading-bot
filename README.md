@@ -69,3 +69,7 @@ The tests need no keys and no internet. They run the tool against a small exchan
 - It can't cancel orders or show balances and positions.
 - It assumes one-way position mode, which is the default of an account.
 - The value of a market order is checked only by the exchange, because the price isn't known before.
+
+## License
+
+[MIT](LICENSE)
