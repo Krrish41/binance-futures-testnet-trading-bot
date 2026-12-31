@@ -1,46 +1,36 @@
-"""Validation helpers for CLI input and exchange symbol filters."""
+"""Checks of the input, and of the filters that the exchange publishes for a symbol."""
 
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 import re
+from typing import Any
 
 from trading_bot.bot.exceptions import ValidationError
 
 
-VALID_SIDES = {"BUY", "SELL"}
-VALID_ORDER_TYPES = {"MARKET", "LIMIT", "STOP"}
-VALID_TIME_IN_FORCE = {"GTC", "IOC", "FOK", "GTX"}
-SYMBOL_PATTERN = re.compile(r"^[A-Z0-9]{3,20}$")
+SIDES = ("BUY", "SELL")
+ORDER_TYPES = ("MARKET", "LIMIT", "STOP")
+TIMES_IN_FORCE = ("GTC", "IOC", "FOK", "GTX")
+# Contracts with a delivery date have it in their name: BTCUSDT_260327.
+SYMBOL_PATTERN = re.compile(r"[A-Z0-9]{3,20}(_\d{6})?")
 
 
-def parse_positive_decimal(value: str | Decimal | None, field_name: str) -> Decimal:
-    """Parse and validate a positive decimal value."""
-
-    if value is None:
-        raise ValidationError(f"{field_name} is required.")
-
+def parse_positive_decimal(text: str, name: str) -> Decimal:
     try:
-        decimal_value = Decimal(str(value))
-    except (InvalidOperation, ValueError) as exc:
-        raise ValidationError(f"{field_name} must be a valid decimal number.") from exc
+        value = Decimal(text.strip())
+    except InvalidOperation:
+        raise ValidationError(f"{name} {text!r} is not a number.") from None
+    # Decimal also reads "NaN" and "Infinity".
+    if not value.is_finite() or value <= 0:
+        raise ValidationError(f"{name} {text!r} is not greater than 0.")
+    return value
 
-    if decimal_value <= 0:
-        raise ValidationError(f"{field_name} must be greater than 0.")
 
-    return decimal_value
+def format_decimal(value: Decimal) -> str:
+    """Write 0.00100 as 0.001 and 1E+2 as 100."""
 
-
-def format_decimal(value: Decimal | None) -> str | None:
-    """Render decimals without scientific notation or redundant zeroes."""
-
-    if value is None:
-        return None
-
-    normalized = format(value.normalize(), "f")
-    if "." in normalized:
-        normalized = normalized.rstrip("0").rstrip(".")
-    return normalized or "0"
+    return format(value.normalize(), "f")
 
 
 def validate_order_inputs(
@@ -51,67 +41,40 @@ def validate_order_inputs(
     quantity: str,
     price: str | None = None,
     stop_price: str | None = None,
-    time_in_force: str | None = "GTC",
-) -> dict[str, str | Decimal | None]:
-    """Validate and normalize basic order inputs before API requests."""
+    time_in_force: str | None = None,
+) -> dict[str, Any]:
+    symbol = symbol.strip().upper()
+    if not SYMBOL_PATTERN.fullmatch(symbol):
+        raise ValidationError(f"symbol {symbol!r} does not look like BTCUSDT.")
+    side = _one_of(SIDES, side, "side")
+    order_type = _one_of(ORDER_TYPES, order_type, "order type")
 
-    normalized_symbol = symbol.strip().upper()
-    normalized_side = side.strip().upper()
-    normalized_order_type = order_type.strip().upper()
-    normalized_tif = time_in_force.strip().upper() if time_in_force else None
-
-    if not SYMBOL_PATTERN.fullmatch(normalized_symbol):
-        raise ValidationError("symbol must be uppercase like BTCUSDT.")
-
-    if normalized_side not in VALID_SIDES:
-        raise ValidationError(f"side must be one of: {', '.join(sorted(VALID_SIDES))}.")
-
-    if normalized_order_type not in VALID_ORDER_TYPES:
-        raise ValidationError(
-            f"order type must be one of: {', '.join(sorted(VALID_ORDER_TYPES))}."
-        )
-
-    quantity_decimal = parse_positive_decimal(quantity, "quantity")
-    price_decimal = parse_positive_decimal(price, "price") if price is not None else None
-    stop_price_decimal = (
-        parse_positive_decimal(stop_price, "stop_price") if stop_price is not None else None
-    )
-
-    if normalized_order_type == "MARKET":
-        if price_decimal is not None:
-            raise ValidationError("price is only valid for LIMIT or STOP orders.")
-        if stop_price_decimal is not None:
-            raise ValidationError("stop_price is only valid for STOP orders.")
-        normalized_tif = None
-
-    if normalized_order_type == "LIMIT":
-        if price_decimal is None:
-            raise ValidationError("price is required for LIMIT orders.")
-        if stop_price_decimal is not None:
-            raise ValidationError("stop_price is only valid for STOP orders.")
-        normalized_tif = normalized_tif or "GTC"
-
-    if normalized_order_type == "STOP":
-        if price_decimal is None:
-            raise ValidationError("price is required for STOP orders.")
-        if stop_price_decimal is None:
-            raise ValidationError("stop_price is required for STOP orders.")
-        normalized_tif = normalized_tif or "GTC"
-
-    if normalized_tif is not None and normalized_tif not in VALID_TIME_IN_FORCE:
-        raise ValidationError(
-            f"time_in_force must be one of: {', '.join(sorted(VALID_TIME_IN_FORCE))}."
-        )
+    needs_price = order_type in ("LIMIT", "STOP")
+    needs_stop_price = order_type == "STOP"
+    for name, text, needed in (("price", price, needs_price), ("stop price", stop_price, needs_stop_price)):
+        if needed and text is None:
+            raise ValidationError(f"{order_type} orders need a {name}.")
+        if not needed and text is not None:
+            raise ValidationError(f"{order_type} orders take no {name}.")
+    if order_type == "MARKET" and time_in_force is not None:
+        raise ValidationError("MARKET orders take no time in force.")
 
     return {
-        "symbol": normalized_symbol,
-        "side": normalized_side,
-        "order_type": normalized_order_type,
-        "quantity": quantity_decimal,
-        "price": price_decimal,
-        "stop_price": stop_price_decimal,
-        "time_in_force": normalized_tif,
+        "symbol": symbol,
+        "side": side,
+        "order_type": order_type,
+        "quantity": parse_positive_decimal(quantity, "quantity"),
+        "price": parse_positive_decimal(price, "price") if needs_price else None,
+        "stop_price": parse_positive_decimal(stop_price, "stop price") if needs_stop_price else None,
+        "time_in_force": _one_of(TIMES_IN_FORCE, time_in_force or "GTC", "time in force") if needs_price else None,
     }
+
+
+def _one_of(allowed: tuple[str, ...], text: str, name: str) -> str:
+    value = text.strip().upper()
+    if value not in allowed:
+        raise ValidationError(f"{name} {text!r} is not one of {', '.join(allowed)}.")
+    return value
 
 
 def validate_symbol_rules(
@@ -120,81 +83,41 @@ def validate_symbol_rules(
     quantity: Decimal,
     price: Decimal | None,
     stop_price: Decimal | None,
-    symbol_info: dict,
+    symbol_info: dict[str, Any],
 ) -> None:
-    """Validate the order against exchange filters for the selected symbol."""
+    if symbol_info["status"] != "TRADING":
+        raise ValidationError(f"symbol {symbol_info['symbol']} is not open for trading: {symbol_info['status']}.")
 
-    status = symbol_info.get("status")
-    if status != "TRADING":
-        raise ValidationError(
-            f"symbol {symbol_info.get('symbol', '<unknown>')} is not tradable: status={status}."
-        )
+    filters = {item["filterType"]: item for item in symbol_info["filters"]}
+    lot = filters["MARKET_LOT_SIZE" if order_type == "MARKET" else "LOT_SIZE"]
+    _check_range_and_step("quantity", quantity, lot["minQty"], lot["maxQty"], lot["stepSize"])
 
-    filters = {item["filterType"]: item for item in symbol_info.get("filters", [])}
+    limits = filters["PRICE_FILTER"]
+    for name, value in (("price", price), ("stop price", stop_price)):
+        if value is not None:
+            _check_range_and_step(name, value, limits["minPrice"], limits["maxPrice"], limits["tickSize"])
 
-    quantity_filter_name = "MARKET_LOT_SIZE" if order_type == "MARKET" else "LOT_SIZE"
-    quantity_filter = filters.get(quantity_filter_name) or filters.get("LOT_SIZE")
-    if quantity_filter:
-        _validate_range_and_step(
-            value=quantity,
-            min_value=quantity_filter.get("minQty"),
-            max_value=quantity_filter.get("maxQty"),
-            step=quantity_filter.get("stepSize"),
-            label="quantity",
-        )
-
-    price_filter = filters.get("PRICE_FILTER")
-    if price is not None and price_filter:
-        _validate_range_and_step(
-            value=price,
-            min_value=price_filter.get("minPrice"),
-            max_value=price_filter.get("maxPrice"),
-            step=price_filter.get("tickSize"),
-            label="price",
-        )
-
-    if stop_price is not None and price_filter:
-        _validate_range_and_step(
-            value=stop_price,
-            min_value=price_filter.get("minPrice"),
-            max_value=price_filter.get("maxPrice"),
-            step=price_filter.get("tickSize"),
-            label="stop_price",
-        )
-
-    min_notional = filters.get("MIN_NOTIONAL", {}).get("notional")
-    if min_notional and price is not None:
-        minimum = Decimal(str(min_notional))
-        notional = quantity * price
-        if notional < minimum:
+    # A MARKET order has no price here, so only the exchange can check its value.
+    if price is not None:
+        least = Decimal(filters["MIN_NOTIONAL"]["notional"])
+        if quantity * price < least:
             raise ValidationError(
-                f"quantity * price must be at least {format_decimal(minimum)} USDT for this symbol."
+                f"quantity times price is {format_decimal(quantity * price)}, "
+                f"but {symbol_info['symbol']} needs at least {format_decimal(least)}."
             )
 
 
-def _validate_range_and_step(
-    *,
-    value: Decimal,
-    min_value: str | None,
-    max_value: str | None,
-    step: str | None,
-    label: str,
-) -> None:
-    """Validate a value against exchange min/max and step rules."""
+def _check_range_and_step(name: str, value: Decimal, least: str, most: str, step_text: str) -> None:
+    if value < Decimal(least):
+        raise ValidationError(f"{name} {format_decimal(value)} is below the minimum of {least}.")
+    if value > Decimal(most):
+        raise ValidationError(f"{name} {format_decimal(value)} is above the maximum of {most}.")
 
-    if min_value is not None and value < Decimal(str(min_value)):
-        raise ValidationError(f"{label} must be at least {min_value}.")
-
-    if max_value is not None and value > Decimal(str(max_value)):
-        raise ValidationError(f"{label} must be at most {max_value}.")
-
-    if step is None:
-        return
-
-    step_decimal = Decimal(str(step))
-    if step_decimal == 0:
-        return
-
-    scaled = value / step_decimal
-    if scaled != scaled.to_integral_value():
-        raise ValidationError(f"{label} must align with step size {step}.")
+    step = Decimal(step_text)
+    rest = value % step
+    if rest:
+        below = value - rest
+        raise ValidationError(
+            f"{name} {format_decimal(value)} is not a multiple of {format_decimal(step)}. "
+            f"The nearest are {format_decimal(below)} and {format_decimal(below + step)}."
+        )

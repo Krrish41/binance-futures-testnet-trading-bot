@@ -1,20 +1,19 @@
-"""Order request models and orchestration."""
+"""The order itself, and the steps from the input to the answer of the exchange."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal
-import logging
 from typing import Any
+import uuid
 
-from trading_bot.bot.client import BinanceFuturesClient
+from trading_bot.bot.client import CONDITIONAL_ORDER_PATH, ORDER_PATH, BinanceFuturesClient
+from trading_bot.bot.exceptions import OutcomeUnknownError, TradingBotError
 from trading_bot.bot.validators import format_decimal, validate_order_inputs, validate_symbol_rules
 
 
 @dataclass(frozen=True)
 class OrderRequest:
-    """Normalized order request data."""
-
     symbol: str
     side: str
     order_type: str
@@ -24,105 +23,81 @@ class OrderRequest:
     time_in_force: str | None = None
 
     @classmethod
-    def from_raw(
-        cls,
-        *,
-        symbol: str,
-        side: str,
-        order_type: str,
-        quantity: str,
-        price: str | None = None,
-        stop_price: str | None = None,
-        time_in_force: str | None = "GTC",
-    ) -> "OrderRequest":
-        """Validate raw CLI arguments and create an order request object."""
+    def from_raw(cls, **raw: str | None) -> OrderRequest:
+        """Build an order from text. Raises ValidationError if a value is missing or wrong."""
 
-        validated = validate_order_inputs(
-            symbol=symbol,
-            side=side,
-            order_type=order_type,
-            quantity=quantity,
-            price=price,
-            stop_price=stop_price,
-            time_in_force=time_in_force,
-        )
-        return cls(**validated)
+        return cls(**validate_order_inputs(**raw))
 
-    def to_api_payload(self) -> dict[str, str]:
-        """Convert the request into a Binance order payload."""
+    @property
+    def path(self) -> str:
+        """Binance takes STOP orders only at the address for conditional orders."""
 
+        return CONDITIONAL_ORDER_PATH if self.order_type == "STOP" else ORDER_PATH
+
+    def to_api_payload(self, client_order_id: str) -> dict[str, str]:
         payload = {
             "symbol": self.symbol,
             "side": self.side,
             "type": self.order_type,
             "quantity": format_decimal(self.quantity),
-            "newOrderRespType": "RESULT",
         }
-
-        if self.order_type in {"LIMIT", "STOP"}:
-            payload["timeInForce"] = self.time_in_force or "GTC"
+        if self.order_type != "MARKET":
+            payload["timeInForce"] = self.time_in_force
             payload["price"] = format_decimal(self.price)
 
         if self.order_type == "STOP":
-            payload["stopPrice"] = format_decimal(self.stop_price)
-
+            payload["algoType"] = "CONDITIONAL"
+            payload["triggerPrice"] = format_decimal(self.stop_price)
+            payload["clientAlgoId"] = client_order_id
+        else:
+            payload["newClientOrderId"] = client_order_id
+            payload["newOrderRespType"] = "RESULT"
         return payload
 
-
-@dataclass(frozen=True)
-class OrderResult:
-    """Container for the request and Binance responses."""
-
-    request: OrderRequest
-    placement_response: dict[str, Any]
-    latest_response: dict[str, Any] | None = None
-
-    @property
-    def response(self) -> dict[str, Any]:
-        """Return the most useful response payload for display purposes."""
-
-        if not self.latest_response:
-            return self.placement_response
-
-        merged = dict(self.latest_response)
-        merged.update({key: value for key, value in self.placement_response.items() if key not in merged})
-        return merged
+    def to_search(self, client_order_id: str) -> dict[str, str]:
+        if self.order_type == "STOP":
+            return {"clientAlgoId": client_order_id}
+        return {"symbol": self.symbol, "origClientOrderId": client_order_id}
 
 
 class OrderService:
-    """Coordinates validation and order submission."""
-
     def __init__(self, client: BinanceFuturesClient) -> None:
         self.client = client
-        self.logger = logging.getLogger(__name__)
 
-    def submit(self, request: OrderRequest) -> OrderResult:
-        """Validate against exchange info, place the order, and fetch final details."""
+    def check(self, request: OrderRequest) -> None:
+        """Compare the order with the rules that the exchange publishes for the symbol."""
 
-        self.client.validate_credentials()
-        symbol_info = self.client.get_symbol_info(request.symbol)
         validate_symbol_rules(
             order_type=request.order_type,
             quantity=request.quantity,
             price=request.price,
             stop_price=request.stop_price,
-            symbol_info=symbol_info,
+            symbol_info=self.client.get_symbol_info(request.symbol),
         )
 
-        payload = request.to_api_payload()
-        self.logger.info("Submitting order payload for %s.", request.symbol)
-        placement_response = self.client.place_order(payload)
+    def submit(self, request: OrderRequest, client_order_id: str) -> dict[str, Any]:
+        """Check and send the order, and return the answer of the exchange."""
 
-        latest_response = None
-        order_id = placement_response.get("orderId")
-        if order_id is not None:
-            try:
-                latest_response = self.client.query_order(symbol=request.symbol, order_id=order_id)
-            except Exception as exc:  # pragma: no cover - non-fatal enrichment step
-                self.logger.warning("Unable to fetch post-order details: %s", exc)
+        self.client.check_credentials()
+        self.check(request)
+        try:
+            return self.client.place_order(request.path, request.to_api_payload(client_order_id))
+        except OutcomeUnknownError as unknown:
+            return self._look_up(request, client_order_id, unknown)
 
-        return OrderResult(
-            request=request,
-            placement_response=placement_response,
-            latest_response=latest_response,
-        )
+    def _look_up(
+        self, request: OrderRequest, client_order_id: str, unknown: OutcomeUnknownError
+    ) -> dict[str, Any]:
+        try:
+            return self.client.find_order(request.path, request.to_search(client_order_id))
+        except TradingBotError as exc:
+            raise OutcomeUnknownError(
+                f"{unknown} Looking for it failed as well: {exc}. The order may exist. "
+                f"Search the testnet for the client order ID {client_order_id} before you send it again."
+            ) from exc
+
+
+def new_client_order_id() -> str:
+    """An ID to find the order by. Binance allows 36 characters."""
+
+    return f"cli-{uuid.uuid4().hex}"

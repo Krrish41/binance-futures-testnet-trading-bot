@@ -1,109 +1,61 @@
-"""CLI entry point for the Binance Futures testnet trading bot."""
+"""Command line for orders on the Binance USD-M Futures testnet."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import os
-from pathlib import Path
 import sys
+from typing import Any
 
 from dotenv import load_dotenv
 
-from trading_bot.bot.client import BinanceFuturesClient
+from trading_bot.bot.client import TESTNET_URLS, BinanceFuturesClient
 from trading_bot.bot.exceptions import TradingBotError
 from trading_bot.bot.logging_config import configure_logging
-from trading_bot.bot.orders import OrderRequest, OrderService
-from trading_bot.bot.validators import format_decimal
+from trading_bot.bot.orders import OrderRequest, OrderService, new_client_order_id
 
 
-DEFAULT_BASE_URL = "https://testnet.binancefuture.com"
+EXAMPLES = """examples:
+  python cli.py --symbol BTCUSDT --side BUY --order-type MARKET --quantity 0.001
+  python cli.py --symbol BTCUSDT --side SELL --order-type LIMIT --quantity 0.001 --price 95000 --dry-run
+  python cli.py --symbol BTCUSDT --side BUY --order-type STOP --quantity 0.001 --price 96000 --stop-price 95500
 
-
-class FriendlyArgumentParser(argparse.ArgumentParser):
-    """ArgumentParser with friendlier validation messages."""
-
-    def error(self, message: str) -> None:
-        self.print_usage(sys.stderr)
-        self.exit(2, f"Argument error: {message}\n")
+The keys are read from BINANCE_API_KEY and BINANCE_API_SECRET, in the environment or in a .env file.
+"""
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build and return the CLI parser."""
-
-    examples = """Examples:
-  py -3 -m trading_bot.cli --symbol BTCUSDT --side BUY --order-type MARKET --quantity 0.001
-  py -3 -m trading_bot.cli --symbol BTCUSDT --side SELL --order-type LIMIT --quantity 0.001 --price 95000
-  py -3 -m trading_bot.cli --symbol BTCUSDT --side BUY --order-type STOP --quantity 0.001 --price 96000 --stop-price 95500
-"""
-
-    parser = FriendlyArgumentParser(
-        description="Place Binance USD-M Futures testnet orders from the command line.",
-        epilog=examples,
+    parser = argparse.ArgumentParser(
+        prog="cli.py",
+        description="Place an order on the Binance USD-M Futures testnet. Other addresses are not accepted.",
+        epilog=EXAMPLES,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--symbol", required=True, help="Trading pair, for example BTCUSDT.")
-    parser.add_argument("--side", required=True, help="BUY or SELL.")
-    parser.add_argument(
-        "--order-type",
-        required=True,
-        help="MARKET, LIMIT, or STOP (bonus stop-limit support).",
-    )
-    parser.add_argument("--quantity", required=True, help="Order quantity.")
-    parser.add_argument("--price", help="Required for LIMIT and STOP orders.")
-    parser.add_argument("--stop-price", help="Required for STOP orders.")
-    parser.add_argument(
-        "--time-in-force",
-        default="GTC",
-        help="Time in force for LIMIT or STOP orders. Default: GTC.",
-    )
-    parser.add_argument(
-        "--api-key",
-        default=os.getenv("BINANCE_API_KEY", ""),
-        help="Binance API key. Falls back to BINANCE_API_KEY.",
-    )
-    parser.add_argument(
-        "--api-secret",
-        default=os.getenv("BINANCE_API_SECRET", ""),
-        help="Binance API secret. Falls back to BINANCE_API_SECRET.",
-    )
-    parser.add_argument(
-        "--base-url",
-        default=os.getenv("BINANCE_BASE_URL", DEFAULT_BASE_URL),
-        help=f"Binance Futures base URL. Default: {DEFAULT_BASE_URL}",
-    )
-    parser.add_argument(
-        "--recv-window",
-        type=int,
-        default=int(os.getenv("BINANCE_RECV_WINDOW", "5000")),
-        help="Binance receive window in milliseconds. Default: 5000.",
-    )
-    parser.add_argument(
-        "--timeout",
-        type=int,
-        default=int(os.getenv("BINANCE_TIMEOUT", "15")),
-        help="HTTP timeout in seconds. Default: 15.",
-    )
-    parser.add_argument(
-        "--log-dir",
-        default=os.getenv("TRADING_BOT_LOG_DIR", "logs"),
-        help="Directory for application logs. Default: logs/",
-    )
+    parser.add_argument("--symbol", required=True, help="for example BTCUSDT")
+    parser.add_argument("--side", required=True, help="BUY or SELL")
+    parser.add_argument("--order-type", required=True, help="MARKET, LIMIT or STOP (a limit order that waits for the stop price)")
+    parser.add_argument("--quantity", required=True, help="amount in the base asset, for BTCUSDT in BTC")
+    parser.add_argument("--price", help="limit price, for LIMIT and STOP")
+    parser.add_argument("--stop-price", help="price that activates a STOP order")
+    parser.add_argument("--time-in-force", help="GTC (default), IOC, FOK or GTX, for LIMIT and STOP")
+    parser.add_argument("--dry-run", action="store_true", help="check the order against the live rules and don't send it, no keys needed")
+    parser.add_argument("--json", action="store_true", help="print the result as JSON")
+    parser.add_argument("--base-url", default=os.getenv("BINANCE_BASE_URL", TESTNET_URLS[0]), help=" or ".join(TESTNET_URLS))
+    parser.add_argument("--recv-window", type=int, default=os.getenv("BINANCE_RECV_WINDOW", "5000"), help="how many milliseconds a request stays valid, default 5000")
+    parser.add_argument("--timeout", type=float, default=os.getenv("BINANCE_TIMEOUT", "15"), help="seconds to wait for an answer, default 15")
+    parser.add_argument("--log-dir", default=os.getenv("TRADING_BOT_LOG_DIR", "logs"), help="folder of the log file, default logs")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI entry point."""
-
     load_dotenv()
-    parser = build_parser()
-    args = parser.parse_args(argv)
-
+    args = build_parser().parse_args(argv)
     log_file = configure_logging(args.log_dir)
-    logger = logging.getLogger(__name__)
 
     try:
-        order_request = OrderRequest.from_raw(
+        request = OrderRequest.from_raw(
             symbol=args.symbol,
             side=args.side,
             order_type=args.order_type,
@@ -112,60 +64,52 @@ def main(argv: list[str] | None = None) -> int:
             stop_price=args.stop_price,
             time_in_force=args.time_in_force,
         )
-
-        _print_request_summary(order_request)
-
         client = BinanceFuturesClient(
-            api_key=args.api_key,
-            api_secret=args.api_secret,
+            api_key=os.getenv("BINANCE_API_KEY", ""),
+            api_secret=os.getenv("BINANCE_API_SECRET", ""),
             base_url=args.base_url,
             recv_window=args.recv_window,
             timeout=args.timeout,
         )
         service = OrderService(client)
-        result = service.submit(order_request)
-
-        _print_response_summary(result.response)
-        print("\nSUCCESS: order submitted on Binance Futures Testnet.")
-        print(f"Log file: {Path(log_file).resolve()}")
-        return 0
+        client_order_id = new_client_order_id()
+        if args.dry_run:
+            service.check(request)
+            answer = None
+        else:
+            answer = service.submit(request, client_order_id)
     except TradingBotError as exc:
-        logger.exception("Trading bot failure.")
-        print(f"\nFAILED: {exc}", file=sys.stderr)
-        print(f"Log file: {Path(log_file).resolve()}", file=sys.stderr)
-        return 1
-    except Exception as exc:  # pragma: no cover - last-resort guard
-        logger.exception("Unexpected failure.")
-        print(f"\nFAILED: Unexpected error: {exc}", file=sys.stderr)
-        print(f"Log file: {Path(log_file).resolve()}", file=sys.stderr)
+        logging.getLogger(__name__).error("%s: %s", type(exc).__name__, exc)
+        if args.json:
+            print(json.dumps({"error": type(exc).__name__, "message": str(exc)}), file=sys.stderr)
+        else:
+            print(f"{exc}\nLog: {log_file}", file=sys.stderr)
         return 1
 
-
-def _print_request_summary(order_request: OrderRequest) -> None:
-    print("Order Request Summary")
-    print(f"  Symbol: {order_request.symbol}")
-    print(f"  Side: {order_request.side}")
-    print(f"  Type: {order_request.order_type}")
-    print(f"  Quantity: {format_decimal(order_request.quantity)}")
-    if order_request.price is not None:
-        print(f"  Price: {format_decimal(order_request.price)}")
-    if order_request.stop_price is not None:
-        print(f"  Stop Price: {format_decimal(order_request.stop_price)}")
-    if order_request.time_in_force is not None:
-        print(f"  Time In Force: {order_request.time_in_force}")
+    payload = request.to_api_payload(client_order_id)
+    if args.json:
+        print(json.dumps({"sent": answer is not None, "order": payload, "answer": answer}, indent=2))
+    else:
+        print_order(payload)
+        print_answer(answer)
+        print(f"Log: {log_file}")
+    return 0
 
 
-def _print_response_summary(response: dict[str, object]) -> None:
-    executed_qty = response.get("executedQty") or response.get("cumQty") or "0"
-    avg_price = response.get("avgPrice") or "N/A"
+def print_order(payload: dict[str, str]) -> None:
+    price = f" at {payload['price']}" if "price" in payload else ""
+    trigger = f" once the price reaches {payload['triggerPrice']}" if "triggerPrice" in payload else ""
+    print(f"{payload['type']} {payload['side']} {payload['quantity']} {payload['symbol']}{price}{trigger}")
 
-    print("\nOrder Response Details")
-    print(f"  Order ID: {response.get('orderId', 'N/A')}")
-    print(f"  Status: {response.get('status', 'N/A')}")
-    print(f"  Executed Quantity: {executed_qty}")
-    print(f"  Average Price: {avg_price}")
-    print(f"  Client Order ID: {response.get('clientOrderId', 'N/A')}")
-    print(f"  Symbol: {response.get('symbol', 'N/A')}")
+
+def print_answer(answer: dict[str, Any] | None) -> None:
+    if answer is None:
+        print("Dry run: the order fits the rules of the symbol and was not sent.")
+    elif "algoId" in answer:
+        print(f"Accepted by the testnet: conditional order {answer['algoId']}, status {answer.get('algoStatus')}")
+    else:
+        print(f"Accepted by the testnet: order {answer.get('orderId')}, status {answer.get('status')}")
+        print(f"Executed {answer.get('executedQty')} at an average price of {answer.get('avgPrice')}")
 
 
 if __name__ == "__main__":
