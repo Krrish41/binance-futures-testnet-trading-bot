@@ -234,6 +234,17 @@ for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [844, 390], 
           .filter(({ height }) => height < 44),
       );
       expect(small).toEqual([]);
+      const tight = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>(".button, .press button, .close")]
+          .filter((item) => item.offsetParent !== null)
+          .map((item) => {
+            const text = document.createRange();
+            text.selectNodeContents(item);
+            return { name: item.textContent, side: (item.getBoundingClientRect().width - text.getBoundingClientRect().width) / 2 };
+          })
+          .filter(({ side }) => side < 10),
+      );
+      expect(tight).toEqual([]);
       const overlaps = await page.evaluate(() => {
         const boxes = (selector: string) =>
           [...document.querySelectorAll<HTMLElement>(selector)]
@@ -258,7 +269,7 @@ for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [844, 390], 
   });
 }
 
-for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [1000, 700], [1366, 768], [1920, 935], [2560, 1300]] as const) {
+for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [1000, 700], [1360, 850], [1366, 768], [1920, 935], [2560, 1300]] as const) {
   test(`at ${width} x ${height} the coin hangs free along the whole page`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await open(page);

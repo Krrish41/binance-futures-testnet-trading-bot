@@ -9,6 +9,8 @@ const ROWS = 34;
 const ROW_SECONDS = 3;
 /** In steps of the price. So wide, no single step of the book is left. */
 const SOFTNESS = 6;
+/** The outermost steps have no neighbours to be smoothed with and lie flat, so they stay outside of the window. */
+const WIDEST = STEPS - 2 * SOFTNESS;
 const FOLLOWS = 0.4;
 /** On a narrow window the relief shows a shorter part of the book, because the hills would be walls otherwise. */
 const PIXELS_A_STEP = 9.5;
@@ -83,7 +85,7 @@ export class Ground {
     for (let row = 0; row < ROWS; row += 1) this.#heights.set(this.#goal, row * COLUMNS);
     this.#texture.minFilter = this.#texture.magFilter = NearestFilter;
     this.#texture.needsUpdate = true;
-    const uniforms = { heights: { value: this.#texture }, shift: { value: 0 }, middle: { value: 0.5 }, reach: { value: STEPS }, strength: { value: 1 } };
+    const uniforms = { heights: { value: this.#texture }, shift: { value: 0 }, middle: { value: 0.5 }, reach: { value: WIDEST }, strength: { value: 1 } };
     this.mesh = new Mesh(grid(), new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, transparent: true }));
     this.mesh.frustumCulled = false;
   }
@@ -96,7 +98,7 @@ export class Ground {
   /** `middle` is where the price stands, from 0 at the left edge to 1. The other edge is up to `width` CSS pixels away. */
   place(middle: number, width: number): void {
     this.mesh.material.uniforms["middle"]!.value = middle;
-    this.mesh.material.uniforms["reach"]!.value = Math.min(STEPS, Math.max(FEWEST_STEPS, width / PIXELS_A_STEP));
+    this.mesh.material.uniforms["reach"]!.value = Math.min(WIDEST, Math.max(FEWEST_STEPS, width / PIXELS_A_STEP));
   }
 
   /** From 0, when nothing of it is left, to 1. */
