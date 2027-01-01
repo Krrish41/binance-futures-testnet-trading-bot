@@ -1,5 +1,6 @@
 /** The body of a coin: two faces and an edge whose 64 notches are the 64 characters of the signature. */
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, type WebGLRenderer } from "three";
+import { covered } from "./motion.ts";
 import { FaceRelief, type FaceText, type Press } from "./relief.ts";
 
 export const THICKNESS = 0.19;
@@ -88,7 +89,7 @@ export class Coin {
 
   /** Moves the notches towards their new depth. Returns whether something still moves. */
   settle(seconds: number): boolean {
-    const share = 1 - Math.exp(-seconds * 11);
+    const share = covered(seconds, 11);
     let moving = false;
     for (let i = 0; i < NOTCHES; i += 1) {
       const rest = this.#wanted[i]! - this.#depths[i]!;

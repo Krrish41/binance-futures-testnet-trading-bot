@@ -30,7 +30,7 @@ let scene: CoinScene | null = null;
 const KINDS: (Choice & { value: OrderType })[] = [
   { value: "LIMIT", label: "limit order", hint: "At your price or a better one. Waits if nobody offers it." },
   { value: "MARKET", label: "market order", hint: "At once, at the best price there is." },
-  { value: "STOP", label: "stop order", hint: "Sleeps until a price is reached, then becomes a limit order." },
+  { value: "STOP", label: "stop order", hint: "Waits until the stop price is reached, then becomes a limit order." },
 ];
 const PATIENCE: (Choice & { value: TimeInForce })[] = [
   { value: "GTC", label: "until it is filled", hint: "GTC: stays open until it is filled or cancelled." },
@@ -126,7 +126,7 @@ function showVerdict(verdict: Verdict): void {
     const fixes = element("div");
     fixes.className = "fixes";
     for (const value of verdict.error.nearest) {
-      const button = element("button", `Take ${value}`);
+      const button = element("button", `Use ${value}`);
       button.type = "button";
       button.className = "link";
       button.addEventListener("click", () => desk.change({ [verdict.error!.field]: value }));
@@ -137,7 +137,7 @@ function showVerdict(verdict: Verdict): void {
   }
   const { symbol } = desk.draft;
   const worth = verdict.worth === null ? "" : `, worth about ${usd(verdict.worth)} USDT`;
-  box.replaceChildren(element("p", `Fits the rules of ${symbol}${worth}. The least is ${verdict.least}.`));
+  box.replaceChildren(element("p", `Fits the rules of ${symbol}${worth}. The minimum is ${verdict.least} USDT.`));
 }
 
 /* ------------------------------------------------------- signature and edge */
@@ -184,7 +184,7 @@ function showSignature(verdict: Verdict): void {
     if (isNew) moved += 1;
   });
   if (moved > 0) {
-    find("moved").textContent = `${moved} of 64 notches moved.`;
+    find("moved").textContent = `${moved} of 64 notches changed.`;
     setTimeout(() => digits.forEach((digit) => (digit.className = "")), 600);
   }
   shownSignature = signature;
@@ -276,6 +276,7 @@ async function startScene(): Promise<void> {
       calm,
     );
     made.onTurned = turnTo;
+    made.onHopeless = showStill;
     await made.prepare(() => lookOf(desk.verdict));
     scene = made;
     made.show(lookOf(desk.verdict), true);
@@ -283,9 +284,15 @@ async function startScene(): Promise<void> {
     void document.fonts.load("900 40px Besley").then(() => made.restrike());
   } catch (error) {
     console.info("The coin is a still picture here.", error);
-    document.documentElement.classList.add("no-scene");
-    document.querySelector<HTMLImageElement>(".still")!.hidden = false;
+    showStill();
   }
+}
+
+function showStill(): void {
+  scene = null;
+  document.documentElement.classList.remove("has-scene");
+  document.documentElement.classList.add("no-scene");
+  document.querySelector<HTMLImageElement>(".still")!.hidden = false;
 }
 
 /* ------------------------------------------------------------------ the tray */
@@ -308,7 +315,8 @@ function captionOf(order: PlacedOrder): string {
   if (order.status === "FILLED") return `${buys ? "Bought" : "Sold"} ${what} at ${pretty(order.averagePrice!)}`;
   if (order.status === "EXPIRED") return `${what} expired, nobody offered ${pretty(order.price!)}`;
   const goal = order.stopPrice ?? order.price!;
-  return `${buys ? "Buys" : "Sells"} ${what} ${order.stopPrice ? "after" : "at"} ${pretty(goal)}`;
+  if (order.stopPrice) return `${buys ? "Buys" : "Sells"} ${what} once the price is ${pretty(goal)}`;
+  return `${buys ? "Buys" : "Sells"} ${what} at ${pretty(goal)}`;
 }
 
 const asText = (request: Request) => JSON.stringify({ ...request, params: withoutSecrets(request.params) }, null, 2);
@@ -346,7 +354,8 @@ desk.practice.onFill = (order) => {
   const place = slots.findIndex((slot) => slot.order === order);
   if (place < 0) return;
   slots[place]!.caption.textContent = captionOf(order);
-  find("tray-status").textContent = `The price came to the coin: ${captionOf(order).toLowerCase()}.`;
+  const caption = captionOf(order);
+  find("tray-status").textContent = `The price reached your order: ${caption[0]!.toLowerCase()}${caption.slice(1)}.`;
   scene?.settleSlot(place);
 };
 
@@ -377,7 +386,7 @@ function explain(answer: Answer, order: Order): string {
   const status = String(result["status"] ?? result["algoStatus"]);
   const price = Number(result["avgPrice"]) > 0 ? ` at ${pretty(format(decimal(String(result["avgPrice"]))))}` : "";
   const number = String(result["orderId"] ?? result["algoId"]);
-  return `The test exchange took order ${number}: ${order.side === "BUY" ? "buy" : "sell"} ${format(order.quantity)} ${desk.rules.baseAsset}${price}, status ${status}.`;
+  return `The test exchange accepted order ${number}: ${order.side === "BUY" ? "buy" : "sell"} ${format(order.quantity)} ${desk.rules.baseAsset}${price}, status ${status}.`;
 }
 
 keyForm.addEventListener("submit", async (event) => {
@@ -445,6 +454,7 @@ function showMarket(): void {
   const offer = book && `you could buy ${desk.rules.baseAsset} at ${price(book.ask)} and sell it at ${price(book.bid)}`;
   if (!offer) find("market").textContent = `The test exchange has sent no price for ${symbol} yet.`;
   else if (isLive) find("market").textContent = `Right now ${offer}, live from the test exchange.`;
+  else if (market.liveAt(symbol)) find("market").textContent = `At ${market.liveAt(symbol)!.toLocaleTimeString("en-GB", { timeStyle: "short" })} ${offer} on the test exchange.`;
   else find("market").textContent = `On the test exchange ${offer}, recorded on ${recordedOn}.`;
 }
 

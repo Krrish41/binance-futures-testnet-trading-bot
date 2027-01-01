@@ -16,6 +16,7 @@
   <meta property="og:image" content="https://trial-strike.vercel.app/preview.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A practice order as a sentence, and beside it the same order as a gold coin">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/src/styles.css">
   <script type="module" src="/src/main.ts"></script>
@@ -106,9 +107,9 @@
     <section class="tray" id="tray">
       <div class="tray-text">
         <h2>The practice exchange checks the coin and keeps it</h2>
-        <p>It runs in this page and looks at the key, the time, the signature and the rules, as the real one does. It uses live prices of the test exchange but fills every size at the best price, which no real market does. A coin that floats is still waiting for its price. All of them are gone when you close the page.</p>
+        <p>It runs in this page and checks the key, the time, the signature and the rules, as the real one does. It uses live prices of the test exchange but fills every size at the best price, which no real market does. A coin that floats is still waiting for its price. The coins are gone when you close the page.</p>
         <p id="tray-status" role="status">No coin has been sent yet.</p>
-        <button type="button" class="strike" id="send-again">Send the coin above the tray</button>
+        <button type="button" class="strike" id="send-again">Send this coin</button>
       </div>
       <ol class="slots" id="slots" aria-label="Coins in the tray"></ol>
       <div class="talk" id="talk" hidden>
@@ -125,8 +126,8 @@
 
     <section class="key" id="key">
       <div class="key-text">
-        <h2>With a key of your own, the coin goes to the real test exchange</h2>
-        <p>Create the key on the <a href="https://testnet.binancefuture.com" rel="noreferrer">futures test exchange</a>. An account there holds play money only. Never enter a key to real money on a page that somebody else has made, and this is such a page.</p>
+        <h2>With a key of your own, the coin goes to Binance's test exchange</h2>
+        <p>Create the key on the <a href="https://testnet.binancefuture.com" rel="noreferrer">futures test exchange</a>. An account there holds play money only. Never enter a key for real money on a page that somebody else made. This is such a page.</p>
         <form id="key-form" autocomplete="off" novalidate>
           <label for="api-key">API key of the test exchange</label>
           <input id="api-key" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" data-1p-ignore data-lpignore="true">
@@ -134,11 +135,11 @@
           <input id="secret" type="password" autocomplete="new-password" spellcheck="false" data-1p-ignore data-lpignore="true">
           <div class="send">
             <button type="submit" class="strike" id="send-real">Send to the test exchange</button>
-            <button type="button" class="link" id="forget">Forget the key</button>
+            <button type="button" class="quiet" id="forget">Forget the key</button>
           </div>
         </form>
         <div class="verdict" id="key-answer" role="status"></div>
-        <p class="small">Key and secret stay in the memory of this tab and are gone when you close it. There is no server behind this page. Your browser signs the order and sends it straight to testnet.binancefuture.com, and the <a href="https://github.com/Krrish41/binance-futures-testnet-trading-bot/blob/main/vercel.json">security rules of this page</a> don't let it connect anywhere but to the test exchange.</p>
+        <p class="small">Key and secret stay in the memory of this tab and are gone when you close it. There is no server behind this page. Your browser signs the order and sends it straight to testnet.binancefuture.com, and the <a href="https://github.com/Krrish41/binance-futures-testnet-trading-bot/blob/main/vercel.json">security rules of this page</a> let it connect only to the test exchange.</p>
       </div>
       <div class="coin-rest" id="coin-rest"></div>
     </section>
@@ -148,7 +149,7 @@
       <pre id="command"></pre>
       <div class="terminal-text">
         <button type="button" class="quiet" id="copy-command">Copy the command</button>
-        <p>This page began as a command-line tool in Python. Both check every order with the same rules and the same words, and the tests of both sides read one shared list of 485 orders.</p>
+        <p>This page began as a command-line tool in Python. The page and the tool check an order by the same rules and answer in the same words. The tests of both read one shared list of 485 orders.</p>
         <p><a href="https://github.com/Krrish41/binance-futures-testnet-trading-bot">Code and instructions on GitHub</a></p>
       </div>
       <div class="coin-end" id="coin-end"></div>
@@ -156,7 +157,7 @@
   </main>
 
   <footer>
-    <p>Play money only. Trial Strike is not made, checked or supported by Binance, and nothing here is advice to trade.</p>
+    <p>Play money only. Trial Strike is not made, checked or supported by Binance, and nothing here is trading advice.</p>
   </footer>
 
   <noscript><p class="noscript">This page needs JavaScript to check and sign an order.</p></noscript>

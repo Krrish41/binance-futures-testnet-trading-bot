@@ -25,9 +25,18 @@ const test = base.extend<{ watched: void }>({
 const verdict = (page: Page) => page.locator("#verdict");
 const send = (page: Page) => page.getByRole("button", { name: "Send it to the practice exchange" });
 
-/** The page leaves out the coin where the processor would have to draw it. These tests want to see it all the same. */
+/**
+ * The page leaves out the coin where the processor would have to draw it. These tests want to see it all the same.
+ * The computers of GitHub have no graphics card and are too slow for that, so there they are left out.
+ */
 async function withCoin(page: Page): Promise<void> {
+  test.skip(!!process.env["CI"], "needs a graphics card or a fast processor");
   await page.addInitScript(() => {
+    const ask = WebGL2RenderingContext.prototype.getParameter;
+    WebGL2RenderingContext.prototype.getParameter = function (name: number) {
+      const unmaskedRenderer = 0x9246;
+      return name === unmaskedRenderer ? "A graphics card" : Reflect.apply(ask, this, [name]);
+    };
     const real = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, wishes?: object) {
       return Reflect.apply(real, this, [kind, { ...wishes, failIfMajorPerformanceCaveat: false }]);
@@ -85,12 +94,20 @@ test("an order that the visitor has changed stays as it is when the market moves
   exchange.price("61230.1", "61230.2");
   await expect(page.getByLabel("at", { exact: true })).toHaveValue("61300");
   await page.getByRole("button", { name: "Raise the quantity a little" }).click();
-  await expect(page.locator("#moved")).toContainText("of 64 notches moved");
+  await expect(page.locator("#moved")).toContainText("of 64 notches changed");
   const signature = await page.locator("#digits").innerText();
   exchange.price("61310.1", "61310.2");
   await expect(page.locator("#market")).toContainText("buy BTC at 61,310.2");
   await expect(page.getByLabel("at", { exact: true })).toHaveValue("61300");
   expect(await page.locator("#digits").innerText()).toBe(signature);
+});
+
+test("after a lost connection the price says from when it is", async ({ page }) => {
+  const exchange = await open(page);
+  exchange.price("61230.1", "61230.2");
+  await expect(page.locator("#market")).toContainText("live from the test exchange");
+  await exchange.hangUp();
+  await expect(page.locator("#market")).toHaveText(/^At \d\d:\d\d you could buy BTC at 61,230\.2 and sell it at 61,230\.1 on the test exchange\.$/);
 });
 
 test("a quiet contract is called live only with a price of now", async ({ page }) => {
@@ -132,7 +149,7 @@ test("the notches are the signature of the text that is shown", async ({ page })
   expect(first).toBe(expectedSignature(await text(), "practice-secret"));
 
   await page.getByRole("button", { name: "Raise the quantity a little" }).click();
-  await expect(page.locator("#moved")).toContainText("of 64 notches moved");
+  await expect(page.locator("#moved")).toContainText("of 64 notches changed");
   expect(await shown()).not.toBe(first);
   expect(await shown()).toBe(expectedSignature(await text(), "practice-secret"));
 });
@@ -179,7 +196,7 @@ test.describe("with a key of one's own", () => {
     const exchange = await open(page);
     await enterKey(page);
     await sendReal(page).click();
-    await expect(answer(page)).toContainText("took order 77");
+    await expect(answer(page)).toContainText("accepted order 77");
 
     expect(exchange.asked.map(({ method }) => method)).toEqual(["time", "order.place"]);
     const params = exchange.asked[1]!.params!;
@@ -228,13 +245,13 @@ test.describe("with a key of one's own", () => {
     });
   }
 
-  test("an order that was found again counts as taken", async ({ page }) => {
+  test("an order that was found again counts as accepted", async ({ page }) => {
     const exchange = await open(page);
     exchange.order = "hang up";
     exchange.search = { status: 200, result: { orderId: 78, status: "NEW", avgPrice: "0.00" } };
     await enterKey(page);
     await sendReal(page).click();
-    await expect(answer(page)).toContainText("took order 78");
+    await expect(answer(page)).toContainText("accepted order 78");
   });
 
   test("without a key it says what is missing", async ({ page }) => {
@@ -291,6 +308,34 @@ test("numbers move with the arrow keys and the two buttons", async ({ page }) =>
   await expect(verdict(page)).toHaveAttribute("data-state", "wrong");
 });
 
+test("a click counts after the button was held and left", async ({ page }) => {
+  await open(page);
+  const quantity = page.getByLabel("Quantity", { exact: true });
+  const raise = page.getByRole("button", { name: "Raise the quantity", exact: true });
+  await raise.hover();
+  await page.mouse.down();
+  await expect(quantity).not.toHaveValue("0.002");
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  const before = await quantity.inputValue();
+  await raise.focus();
+  await page.keyboard.press("Enter");
+  await expect(quantity).not.toHaveValue(before);
+});
+
+test("buttons that stand beside each other look alike", async ({ page }) => {
+  await open(page);
+  const pairs = await page.evaluate(() =>
+    [...document.querySelectorAll(".send, .misprints, [data-steps]")].map((row) =>
+      [...row.querySelectorAll("button")].map((button) => {
+        const { borderRadius, fontWeight, fontSize } = getComputedStyle(button);
+        return [button.offsetHeight, borderRadius, fontWeight, fontSize].join(" ");
+      }),
+    ),
+  );
+  expect(pairs.length).toBeGreaterThan(4);
+  for (const looks of pairs) expect(new Set(looks).size).toBeLessThanOrEqual(1);
+});
 test("the coin turns to sell with a click and back when it is pulled", async ({ page }) => {
   await withCoin(page);
   await open(page);
@@ -387,6 +432,32 @@ test("without WebGL a picture stands in for the coin, and orders still work", as
   await expect(page.locator("#side")).toHaveText("Sell");
   await send(page).click();
   await expect(page.locator("#tray-status")).toContainText("Sold 0.002 BTC");
+});
+
+test("a processor that says it is a graphics card gets the still picture", async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      if (kind !== "webgl2") return Reflect.apply(real, this, [kind, ...rest]);
+      return { RENDERER: 0x1f01, getParameter: () => "llvmpipe (LLVM 21.1, 256 bits)" };
+    } as typeof real;
+  });
+  await open(page);
+  await expect(page.locator(".still")).toBeVisible();
+});
+
+test("a device that is too slow for the coin gets the still picture, and the order still arrives", async ({ page }) => {
+  await withCoin(page);
+  await page.addInitScript(() => {
+    const real = requestAnimationFrame;
+    window.requestAnimationFrame = (draw) => real(() => setTimeout(() => draw(performance.now()), 300));
+  });
+  await open(page);
+  await hasCoin(page);
+  await send(page).click();
+  await expect(page.locator("html")).toHaveClass("no-scene", { timeout: 20_000 });
+  await expect(page.locator(".still")).toBeVisible();
+  await expect(page.locator("#slots")).toContainText("Bought 0.002 BTC");
 });
 
 test("an unknown address leads back to the page", async ({ page }) => {

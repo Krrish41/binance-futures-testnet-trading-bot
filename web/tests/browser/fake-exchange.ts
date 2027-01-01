@@ -66,6 +66,11 @@ export class FakeExchange {
     this.#stream?.send(JSON.stringify({ data: { e: "markPriceUpdate", p: price } }));
   }
 
+  /** The prices stop, and nobody answers a new connection with one. */
+  async hangUp(): Promise<void> {
+    await this.#stream?.close();
+  }
+
   get isWatched(): boolean {
     return this.#stream !== null;
   }

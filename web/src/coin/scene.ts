@@ -18,16 +18,13 @@ import {
 import type { Misprint } from "../desk.ts";
 import type { Side } from "../order/check.ts";
 import { Coin, THICKNESS } from "./coin.ts";
+import { Sharpness, covered, swing } from "./motion.ts";
 import { type FaceText, Press } from "./relief.ts";
 import { Velvet } from "./velvet.ts";
 
 const VIEW_ANGLE = 28;
 const HALF_TURN = Math.PI;
 const SLEEP_AFTER_MS = 9000;
-/** If this many pictures take longer than this on average, the scene is drawn with fewer pixels. */
-const SLOW_MS = 24;
-const PATIENCE = 30;
-const LEAST_SHARPNESS = 0.6;
 /** In one column the coin would cross every text on its way. The same limit stands in styles.css. */
 const ONE_COLUMN = "(max-width: 60rem)";
 
@@ -91,6 +88,8 @@ const mixPose = (a: Pose, b: Pose, share: number): Pose => ({
 export class NoGraphics extends Error {}
 
 export class CoinScene {
+  /** The device is too slow for the scene. */
+  onHopeless: () => void = () => {};
   /** The visitor turned the coin by hand, and another face lies on top now. */
   onTurned: (side: Side) => void = () => {};
 
@@ -131,9 +130,7 @@ export class CoinScene {
   #awakeUntil = 0;
   #frame = 0;
   #isReady = false;
-  #sharpness = Math.min(2, devicePixelRatio);
-  #timed = 0;
-  #timeSpent = 0;
+  readonly #sharpness = new Sharpness();
   #coinPose: Pose = { x: 0, y: 0, radius: 1, lift: 1 };
 
   constructor(canvas: HTMLCanvasElement, places: Places, calm: boolean) {
@@ -146,7 +143,7 @@ export class CoinScene {
       powerPreference: "high-performance",
       failIfMajorPerformanceCaveat: true,
     });
-    if (!context) throw new NoGraphics("There is no graphics card for WebGL 2.");
+    if (!context || isDrawnByProcessor(context)) throw new NoGraphics("There is no graphics card for WebGL 2.");
     this.#renderer = new WebGLRenderer({ canvas, context });
     this.#renderer.autoClear = false;
     this.#renderer.toneMapping = NeutralToneMapping;
@@ -231,7 +228,7 @@ export class CoinScene {
     const angle = (1.6 * pixels) / Math.max(60, this.#restRadius);
     this.#draggedAt = performance.now();
     this.#turn += angle;
-    if (seconds > 0) this.#turnSpeed = mix(this.#turnSpeed, clamp(angle / seconds, -40, 40), 0.5);
+    if (seconds > 0) this.#turnSpeed = mix(this.#turnSpeed, clamp(angle / seconds, -40, 40), covered(seconds, 42));
     this.wake();
   }
 
@@ -296,10 +293,18 @@ export class CoinScene {
     }
   }
 
+  #giveUp(): void {
+    this.#isReady = false;
+    cancelAnimationFrame(this.#frame);
+    for (const item of this.#tray) item.landed();
+    this.onHopeless();
+  }
+
   #measure(): void {
     this.#width = document.documentElement.clientWidth;
     this.#height = innerHeight;
-    this.#renderer.setPixelRatio(this.#sharpness);
+    this.#sharpness.most = Math.min(2, devicePixelRatio);
+    this.#renderer.setPixelRatio(this.#sharpness.value);
     this.#renderer.setSize(this.#width, this.#height, false);
     this.#camera.aspect = this.#width / this.#height;
     this.#camera.position.z = this.#height / 2 / Math.tan((VIEW_ANGLE * Math.PI) / 360);
@@ -340,9 +345,12 @@ export class CoinScene {
 
   #draw(now: number): void {
     this.#frame = 0;
-    this.#watchSpeed(now - this.#last);
-    const seconds = Math.min(0.05, (now - this.#last) / 1000);
+    // The first picture after a rest can carry a time from before the event that woke the scene.
+    const passed = Math.max(0, now - this.#last);
     this.#last = now;
+    if (this.#sharpness.watch(passed)) this.#measure();
+    if (this.#sharpness.isHopeless) return this.#giveUp();
+    const seconds = Math.min(0.05, passed / 1000);
 
     const edge = this.#places.edgeSection.getBoundingClientRect();
     const key = this.#places.keySection.getBoundingClientRect();
@@ -385,18 +393,17 @@ export class CoinScene {
     let moving = this.#dragging || this.#arrival < 1;
     this.#arrival = Math.min(1, this.#arrival + seconds / 0.9);
     if (!this.#dragging) {
-      const stiffness = 8.5;
-      const pull = stiffness * stiffness * (this.#turnGoal - this.#turn) - 2 * stiffness * 0.86 * this.#turnSpeed;
-      this.#turnSpeed += pull * seconds;
-      this.#turn += this.#turnSpeed * seconds;
-      moving ||= Math.abs(this.#turnSpeed) > 0.01;
+      const next = swing({ place: this.#turn, speed: this.#turnSpeed }, this.#turnGoal, seconds);
+      this.#turn = next.place;
+      this.#turnSpeed = next.speed;
+      moving ||= Math.abs(next.speed) > 0.01 || Math.abs(this.#turnGoal - next.place) > 0.002;
     }
     this.#toss = Math.min(1, this.#toss + seconds / 0.85);
     this.#pressed = Math.min(1, this.#pressed + seconds / 0.24);
     moving ||= this.#toss < 1 || this.#pressed < 1;
 
     const near = (value: number, goal: number, speed: number) => {
-      const next = value + (goal - value) * (1 - Math.exp(-seconds * speed));
+      const next = value + (goal - value) * covered(seconds, speed);
       if (Math.abs(goal - next) > 0.002) moving = true;
       else return goal;
       return next;
@@ -411,7 +418,8 @@ export class CoinScene {
 
     // At rest the coin stands a little askew, so that its edge can be seen, and breathes.
     const rested = clamp((this.#awakeUntil - now) / 2500);
-    const breath = this.#calm ? 0 : Math.sin(now / 1500) * 0.05 * rested;
+    const isThrifty = this.#calm || this.#sharpness.isSaving;
+    const breath = isThrifty ? 0 : Math.sin(now / 1500) * 0.05 * rested;
     const upright = 1 - onEdge;
     const overTray = ease(0.3, 0.8, outOfEdge) * (1 - ease(0.25, 0.85, intoKey));
     const showsEdge = mix(-0.44, -0.16, overTray);
@@ -450,22 +458,8 @@ export class CoinScene {
     this.#renderer.render(this.#scene, this.#camera);
 
     if (moving) this.#awakeUntil = Math.max(this.#awakeUntil, now + 200);
-    const asleep = this.#calm ? !moving : now > this.#awakeUntil;
+    const asleep = isThrifty ? !moving : now > this.#awakeUntil;
     if (!asleep && !document.hidden) this.#frame = requestAnimationFrame((next) => this.#draw(next));
-  }
-
-  #watchSpeed(milliseconds: number): void {
-    // A long gap is a pause of the browser and not a slow picture.
-    if (milliseconds > 250) return;
-    this.#timeSpent += milliseconds;
-    this.#timed += 1;
-    if (this.#timed < PATIENCE) return;
-    if (this.#timeSpent / this.#timed > SLOW_MS && this.#sharpness > LEAST_SHARPNESS) {
-      this.#sharpness = Math.max(LEAST_SHARPNESS, this.#sharpness * 0.75);
-      this.#measure();
-    }
-    this.#timed = 0;
-    this.#timeSpent = 0;
   }
 
   #drawTray(now: number, seconds: number): boolean {
@@ -475,7 +469,7 @@ export class CoinScene {
       const flown = clamp((now - item.started) / 1150);
       const share = flown * flown * (3 - 2 * flown);
       const goal = item.waiting ? 1 : 0;
-      item.waitingShare += (goal - item.waitingShare) * (1 - Math.exp(-seconds * 6));
+      item.waitingShare += (goal - item.waitingShare) * covered(seconds, 6);
       if (flown < 1 || Math.abs(goal - item.waitingShare) > 0.003) moving = true;
       const float = item.waitingShare * (this.#calm ? 0.5 : 0.5 + Math.sin(now / 900 + item.slot) * 0.07);
       const rest: Pose = { x: box.left + box.width / 2, y: box.top + box.height / 2, radius: box.width * 0.455, lift: 0.1 + float };
@@ -493,6 +487,14 @@ export class CoinScene {
     }
     return moving;
   }
+}
+
+/** Some browsers say that they have a graphics card and let the processor draw, for example in a virtual machine. */
+function isDrawnByProcessor(context: WebGL2RenderingContext): boolean {
+  const open = String(context.getParameter(context.RENDERER));
+  const hidden = open === "WebKit WebGL" ? context.getExtension("WEBGL_debug_renderer_info") : null;
+  const name = hidden ? String(context.getParameter(hidden.UNMASKED_RENDERER_WEBGL)) : open;
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
 }
 
 /** Half the width of the edge in radii while it unrolls: from a circle to a band of its full length. */

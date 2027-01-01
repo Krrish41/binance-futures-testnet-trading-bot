@@ -17,6 +17,7 @@ export class Market {
 
   #symbols = new Map<string, TestnetSymbol>();
   readonly #books = new Map<string, Book>();
+  readonly #liveAt = new Map<string, number>();
   #symbol = "BTCUSDT";
   #socket: WebSocket | null = null;
   #pause = 1000;
@@ -40,6 +41,12 @@ export class Market {
 
   book(symbol: string): Book | undefined {
     return this.#books.get(symbol);
+  }
+
+  /** When the last live price of this contract came, or nothing if there was none yet. */
+  liveAt(symbol: string): Date | undefined {
+    const time = this.#liveAt.get(symbol);
+    return time === undefined ? undefined : new Date(time);
   }
 
   /** Contracts against USDT that are open, the recorded ones first. */
@@ -94,6 +101,7 @@ export class Market {
       const book: Book = { ...quote, mark: mark ?? quote.bid };
       if (!(Number(book.bid) > 0 && Number(book.ask) > 0 && Number(book.mark) > 0)) return;
       this.#books.set(symbol, book);
+      this.#liveAt.set(symbol, Date.now());
       this.pricesFrom = "live";
       this.onPrice(symbol);
     };

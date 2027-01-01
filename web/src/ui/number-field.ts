@@ -103,11 +103,13 @@ export function numberField(
       timer = setTimeout(repeat, REPEAT_MS);
     };
     button.addEventListener("pointerdown", (event) => {
+      repeated = false;
       if (event.button === 0) timer = setTimeout(repeat, FIRST_REPEAT_MS);
     });
     for (const name of ["pointerup", "pointerleave", "pointercancel"]) button.addEventListener(name, stop);
-    button.addEventListener("click", () => {
-      if (!repeated) move(direction);
+    button.addEventListener("click", (event) => {
+      // A click by keyboard has no detail. It never follows a button that was held.
+      if (!repeated || event.detail === 0) move(direction);
       repeated = false;
     });
     button.addEventListener("contextmenu", (event) => event.preventDefault());
