@@ -26,17 +26,16 @@ export function swing({ place, speed }: Swing, goal: number, seconds: number): S
 }
 
 const WINDOW_MS = 2000;
-const LONGEST_MS = 500;
+/** A covered window gets one picture a second. That is no slow computer, so such a pause doesn't count. */
+const PAUSE_MS = 400;
 const FEWEST_PICTURES = 5;
 const SLOW_MS = 24;
-const HOPELESS_MS = 120;
+const VERY_SLOW_MS = 120;
 const LEAST = 0.6;
 
 /** How many pixels are drawn for one CSS pixel: as many as the screen has, and fewer if the graphics card can't keep up. */
 export class Sharpness {
   most = 1;
-  /** Even with the fewest pixels it stutters so much that a still picture is better. */
-  isHopeless = false;
   #share = 1;
   #usualAtFirst = 0;
   #isDecided = false;
@@ -47,15 +46,10 @@ export class Sharpness {
     return Math.max(LEAST, this.most * this.#share);
   }
 
-  /** The device is slow, so nothing should be drawn that isn't needed. */
-  get isSaving(): boolean {
-    return this.#share < 1;
-  }
-
   /** Takes the time since the last picture, and returns whether the value has changed. */
   watch(milliseconds: number): boolean {
-    if (this.#isDecided) return false;
-    this.#spent += Math.min(milliseconds, LONGEST_MS);
+    if (this.#isDecided || milliseconds > PAUSE_MS) return false;
+    this.#spent += milliseconds;
     this.#times.push(milliseconds);
     if (this.#spent < WINDOW_MS || this.#times.length < FEWEST_PICTURES) return false;
     // The picture in the middle counts and not the average, because a pause of the browser is no slow picture.
@@ -65,12 +59,11 @@ export class Sharpness {
     if (usual <= SLOW_MS) return false;
     if (this.value > LEAST) {
       this.#usualAtFirst ||= usual;
-      this.#share *= usual > HOPELESS_MS ? 0 : 0.7;
+      this.#share *= usual > VERY_SLOW_MS ? 0 : 0.7;
       return true;
     }
     this.#isDecided = true;
-    this.isHopeless = usual > HOPELESS_MS;
-    if (this.isHopeless || usual < this.#usualAtFirst * 0.9) return false;
+    if (usual < this.#usualAtFirst * 0.9) return false;
     // Fewer pixels made it no faster, so an energy saver or the screen sets the pace. Then all of them come back.
     this.#share = 1;
     return true;

@@ -10,9 +10,11 @@ const everywhere = vercel.headers.find((rule) => rule.source === "/(.*)")!;
 export default defineConfig({
   // An unknown address is a 404 and not the start page. Vercel shows 404.html there, the preview an empty page.
   appType: "mpa",
+  // python -m trading_bot.server
+  server: { proxy: { "/api": "http://127.0.0.1:5355" } },
   build: {
     target: "es2022",
-    rolldownOptions: { input: ["index.html", "404.html"] },
+    rolldownOptions: { input: ["index.html", "your-key.html", "404.html"] },
     // three.js alone is about 500 kB before compression.
     chunkSizeWarningLimit: 700,
   },

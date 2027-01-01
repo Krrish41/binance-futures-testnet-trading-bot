@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trial Strike with your own key</title>
+  <meta name="description" content="Send market, limit and stop orders to Binance's test exchange with your own key. Your browser signs them, and the key stays in the tab.">
+  <meta name="theme-color" content="#021a11">
+  <link rel="canonical" href="https://trial-strike.vercel.app/your-key">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/besley.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/src/styles.css">
+  <script type="module" src="/src/your-key.ts"></script>
+</head>
+<body>
+  <a class="skip" href="#act">Skip to the order</a>
+
+  <main>
+    <section class="market own">
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <div class="front">
+        <header class="top">
+          <a class="name" href="/">Trial Strike</a>
+          <nav aria-label="Main">
+            <a href="/">Order without a key</a>
+            <a class="wide" href="https://github.com/Krrish41/binance-futures-testnet-trading-bot">Code on GitHub</a>
+          </nav>
+        </header>
+
+        <div class="words">
+          <h1>Use your own key</h1>
+          <p>Create one on <a href="https://demo.binance.com" rel="noreferrer">demo.binance.com</a>. Your browser signs the order and sends it straight to the test exchange. Key and secret stay in this tab and are gone when you close it.</p>
+          <p class="price" id="price"><span id="price-now"></span><small id="price-note"></small></p>
+          <form class="own-order" id="act" tabindex="-1" autocomplete="off" novalidate>
+            <p class="warning">Never enter a key for real money on a page that somebody else made. This is such a page.</p>
+            <div class="pair">
+              <label>API key
+                <input id="api-key" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" data-1p-ignore data-lpignore="true">
+              </label>
+              <label>Secret
+                <input id="secret" type="password" autocomplete="new-password" spellcheck="false" data-1p-ignore data-lpignore="true">
+              </label>
+            </div>
+            <div class="pair">
+              <div class="choice" role="radiogroup" aria-label="Market" id="markets"></div>
+              <div class="choice" role="radiogroup" aria-label="Kind of order" id="kinds"></div>
+            </div>
+            <div class="amounts">
+              <label>Amount
+                <input id="quantity" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="24">
+              </label>
+              <label id="price-part" hidden>Limit price in USDT
+                <input id="price-field" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="24">
+              </label>
+              <label id="stop-part" hidden>Starts at the price
+                <input id="stop-price" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="24">
+              </label>
+            </div>
+            <div class="press">
+              <button type="button" class="buy" id="buy"></button>
+              <button type="button" class="sell" id="sell"></button>
+            </div>
+            <p class="word" id="word" role="status" hidden></p>
+          </form>
+        </div>
+      </div>
+
+      <p class="tip" id="tip" aria-hidden="true" hidden><strong id="tip-price"></strong><span id="tip-amount"></span></p>
+      <p class="side buyers"><strong>Buyers</strong> <span id="buyers"></span></p>
+      <p class="side sellers"><strong>Sellers</strong> <span id="sellers"></span></p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Play money only. Trial Strike is not made, checked or supported by Binance, and nothing here is trading advice.</p>
+  </footer>
+  <noscript><p class="noscript">This page needs JavaScript to sign an order.</p></noscript>
+</body>
+</html>

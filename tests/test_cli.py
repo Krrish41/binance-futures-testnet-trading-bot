@@ -16,7 +16,7 @@ def test_market_order(exchange, run):
 
     assert (code, err) == (0, "")
     assert out.startswith("MARKET BUY 0.001 BTCUSDT\nAccepted by the testnet: order 7001, status FILLED\n"
-                          "Executed 0.001 at an average price of 93120.40\n")
+                          "Executed 0.001 at an average price of 93120.4\n")
     [(path, params)] = exchange.sent("POST")
     assert path == "/fapi/v1/order"
     assert without(params, "newClientOrderId", "timestamp", "signature") == {
@@ -25,10 +25,19 @@ def test_market_order(exchange, run):
     }
 
 
-def test_limit_order(exchange, run):
-    code, _, _ = run(*BUY, "--order-type", "LIMIT", "--price", "90000.10", "--time-in-force", "ioc")
+def test_an_order_is_filled_even_if_its_price_cannot_be_read(exchange, run):
+    exchange.read_faults["/fapi/v1/order"] = (500, {"code": -1000, "msg": "Unknown error."})
 
-    assert code == 0
+    code, out, _ = run(*BUY, "--order-type", "MARKET")
+
+    assert (code, "Executed 0.001, the price could not be read\n" in out) == (0, True)
+    assert len(exchange.sent("POST")) == 1
+
+
+def test_limit_order(exchange, run):
+    code, out, _ = run(*BUY, "--order-type", "LIMIT", "--price", "90000.10", "--time-in-force", "ioc")
+
+    assert (code, "Nothing executed yet\n" in out) == (0, True)
     [(path, params)] = exchange.sent("POST")
     assert path == "/fapi/v1/order"
     assert (params["type"], params["price"], params["timeInForce"]) == ("LIMIT", "90000.1", "IOC")
@@ -127,7 +136,7 @@ def test_the_log_holds_neither_secret_nor_signature(exchange, run, tmp_path):
     log = (tmp_path / "trading_bot.log").read_text(encoding="utf-8")
     signatures = [params["signature"] for method in ("GET", "POST")
                   for _, params in exchange.sent(method) if "signature" in params]
-    assert len(signatures) == 3
+    assert len(signatures) == 4
     assert "POST /fapi/v1/order symbol=BTCUSDT" in log
     for hidden in (SECRET, "test-key", *signatures):
         assert hidden not in log

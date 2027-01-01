@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Sharpness, type Swing, covered, swing } from "../src/coin/motion.ts";
+import { Sharpness, type Swing, covered, swing } from "../src/scene/motion.ts";
 
 const RATES = [30, 60, 144, 360];
 
@@ -55,10 +55,13 @@ test("no screen loses pixels only because of its rate", () => {
   assert.equal(sceneAfter(60, 1000 / 30, 0, 1).value, 1);
 });
 
-test("a slow graphics card gets fewer pixels, and one without hope none", () => {
+test("a slow graphics card gets fewer pixels", () => {
   const slow = sceneAfter(60, 1000 / 60, 60);
-  assert.ok(slow.value < 2 && slow.value >= 0.6 && !slow.isHopeless, String(slow.value));
-  assert.equal(sceneAfter(30, 1000 / 60, 3000, 1).isHopeless, true);
+  assert.ok(slow.value < 2 && slow.value >= 0.6, String(slow.value));
+});
+
+test("a covered window gets one picture a second, and that costs no pixels", () => {
+  assert.equal(sceneAfter(60, 1000).value, 2);
 });
 
 test("short hiccups and long pauses cost no pixels", () => {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { OrderError, type SymbolRules, checkRules, readOrder, toCommand, toPayload } from "../src/order/check.ts";
+import { OrderError, type SymbolRules, checkRules, readOrder, toPayload } from "../src/order/check.ts";
 import { sign } from "../src/order/sign.ts";
 
 interface Case {
@@ -60,13 +60,4 @@ test("the signature is the one in the Binance documentation", async () => {
   const secret = "2b5eb11e18796d12d88f13dc27dbbd02c2cc51ff7059765ed9821957d82bb4d9";
 
   assert.equal(await sign(text, secret), "3c661234138461fcc7a7d8746c6558c9842d4e10870d2ecbedf7777cad694af9");
-});
-
-test("the command says the same as the order", () => {
-  const order = readOrder({ symbol: "ethusdt", side: "SELL", orderType: "STOP", quantity: "0.100", price: "3000", stopPrice: "3010.5", timeInForce: "FOK" });
-
-  assert.equal(
-    toCommand(order),
-    "python cli.py --symbol ETHUSDT --side SELL --order-type STOP --quantity 0.1 --price 3000 --stop-price 3010.5 --time-in-force FOK",
-  );
 });

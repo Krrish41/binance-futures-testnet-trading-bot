@@ -1,26 +1,35 @@
 # Binance Futures Testnet Order Tool
 
-Places market, limit and stop-limit orders on the Binance USD-M Futures **testnet**, a test exchange with play money. There are two ways to use it: a page in the browser, where you need neither an installation nor a key, and a command-line tool in Python. Both refuse every other address. Neither is made, checked or supported by Binance.
+Places orders on the Binance USD-M Futures **testnet**, a test exchange with play money. It is a command-line tool in Python for market, limit and stop-limit orders, and a page that shows what the tool does. Both refuse every other address. Neither is made, checked or supported by Binance.
 
-The requests are signed without a ready-made library, so that the code shows how an exchange checks who sent an order. It places single orders. It has no trading strategy and doesn't run by itself.
+The requests are signed without a ready-made library, so that the code shows how an exchange checks who sent an order. There is no trading strategy in it.
 
 ## Trial Strike, the page
 
 **[trial-strike.vercel.app](https://trial-strike.vercel.app)**
 
-[![An order as a sentence on the left, the same order struck into a gold coin on the right](docs/order.jpg)](https://trial-strike.vercel.app)
+[![The order book as a canyon of copper and steel plates with a gold coin in the gap, and the buttons to buy and to sell](docs/market.jpg)](https://trial-strike.vercel.app)
 
-Your order becomes a coin. The faces are buy and sell. If the order breaks a rule of the exchange, you get a misprint: a price between two ticks sits askew, a quantity with a digit too many has a piece missing, an order that is worth too little is tiny. The page says what is wrong and offers the nearest value that fits.
+What you see is the live order book of the testnet. Every 0.4 seconds it becomes a new plate of metal at the front, and the older ones run away to the back. Buyers are copper, sellers are steel, the gap between them is the price, and every trade is a drop of melted metal in it. Point at a step, and it names its price and how much is wanted or offered up to there.
 
-![The edge of the coin unrolled to a bar with 64 notches, with the signature below](docs/signature.jpg)
+Press **Buy** or **Sell**, and your order is matched with the best live offers, one price after the other, as an exchange does it. It falls into the gap as a gold coin, and from then on the page shows what closing it would bring at this moment. This happens in your browser. The order is sent nowhere and needs no account.
 
-The edge has 64 notches, one for each character of the signature. Change one digit of the order and most of them change.
+### The real order of the day
 
-- **Without a key,** a practice exchange inside the page answers. It checks the key, the time, the signature and the rules, and uses live prices of the testnet. It fills every size at the best price, which no real market does.
-- **With a key of the testnet,** the order goes to the testnet itself. Your browser signs it and sends it there directly. The page has no server, keeps the key only in the memory of the tab, and its [security rules](vercel.json) let it connect to the testnet and to nothing else.
-- **The same checks as the command line.** The rules are written once in Python and once in TypeScript. Both are tested with one shared list of 485 orders, `tests/shared/order-cases.json`, and have to give the same answer in the same words.
+![The five steps of the daily order: check, clock, signature, exchange and position, with the text that was signed](docs/daily-order.jpg)
 
-Signed orders go over the WebSocket interface of the testnet, because its REST API doesn't answer the CORS preflight request that a browser sends first.
+The coin at the back is a real order. Once a day the Python tool closes its position of the day before and opens a new one of 0.002 BTC. It buys on even days and sells on odd ones, whatever the market does. The page shows what was sent for it step by step, with the times of the exchange.
+
+- **A timer starts it.** Vercel calls `/api/daily` between 6 and 7 o'clock UTC. Nobody else can, because the call needs a secret. A second call on the same day does nothing.
+- **No database.** The ID of the order holds the millisecond in which it was written. Everything else is read back from the exchange, also the text that was signed.
+- **The key stays on the server.** Of the signature the page gets 12 of 64 characters, of the key nothing.
+- **The market** comes straight from the testnet. If a browser can't reach it, `/api/market` asks once a second for everybody.
+
+### With your own key
+
+[trial-strike.vercel.app/your-key](https://trial-strike.vercel.app/your-key) sends market, limit and stop-limit orders with a key of yours. Here the browser signs the order and sends it to the testnet itself. The key stays in the memory of the tab, and the [security rules](vercel.json) of the page let it connect to its own server and the testnet and to nothing else. Signed orders go over the WebSocket interface, because the REST API doesn't answer the CORS preflight request that a browser sends first.
+
+The rules of an order are written once in Python and once in TypeScript. Both are tested with one shared list of 485 orders, `tests/shared/order-cases.json`, and have to give the same answer in the same words.
 
 ## The command line
 
@@ -43,7 +52,7 @@ You need Python 3.11 or later.
 pip install -r requirements.txt
 ```
 
-That is enough for `--dry-run`. To send orders, create an API key on the [futures testnet](https://testnet.binancefuture.com), copy `.env.example` to `.env` and enter the key and the secret there.
+That is enough for `--dry-run`. To send orders, create an API key on [demo.binance.com](https://demo.binance.com), copy `.env.example` to `.env` and enter the key and the secret there.
 
 ### Place an order
 ```
@@ -68,6 +77,7 @@ The exit code is 0 if the order was accepted or fits the rules, 1 if it failed, 
 - **Rules of the symbol.** Before sending, it reads the filters that Binance publishes and checks the smallest and largest quantity and price, the step size, the tick size and the minimum value of an order. It calculates with `Decimal`, and names the nearest allowed values.
 - **Signature.** Each request is signed with HMAC-SHA256. A test compares the result with the example in the Binance documentation.
 - **Clock.** The timestamp comes from the exchange, so a wrong clock on your computer does no harm.
+- **The price.** The testnet says that a market order is filled, but leaves out at which price. The tool then reads the order back and names it.
 - **Lost answers.** If the connection breaks after an order was sent, the order may exist. The tool never sends it a second time. It searches for it by its own order ID and tells you the ID if it can't find it.
 - **Conditional orders.** Since 9 December 2025, Binance takes stop orders only at a separate address, `/fapi/v1/algoOrder`. `STOP` orders go there.
 - **Keys.** They are read from the environment or `.env`, never from the command line, where they would stay in the shell history. Neither the keys nor the signatures are written to the log, and redirects to other addresses are not followed.
@@ -87,20 +97,29 @@ The page is in `web/` and needs Node.js 24:
 cd web
 npm ci
 npm run dev            # http://localhost:5352
-npm test               # the shared orders, the practice exchange, the movements, the security rules
-npm run test:browser   # the whole page in Edge against a made-up exchange
+npm test               # the shared orders, the order book, the movements, the security rules
+npm run test:browser   # both pages in Edge against a made-up exchange and a made-up server
 ```
 
-`python -m scripts.write_order_cases` writes the shared list again after a change to the rules, and `python -m scripts.record_rules` the rules and prices that the page shows until the live ones arrive.
+The daily order and the page's view of it come from `python -m trading_bot.server`, which runs beside the page while you work on it. It reads three variables from the environment or `.env`, the same as on Vercel. Without them the page shows a recorded order with its date.
+
+| Variable | What it holds |
+| :--- | :--- |
+| `BINANCE_DEMO_KEY`, `BINANCE_DEMO_SECRET` | A key from demo.binance.com that may trade futures. The daily order closes the whole BTCUSDT position of this account, so give it one of its own |
+| `CRON_SECRET` | 16 or more random characters, with which the timer shows that it is the timer |
+
+Three scripts renew what is recorded: `python -m scripts.write_order_cases` the shared list after a change to the rules, `python -m scripts.record_commands` the output of the tool that the page shows, and `node scripts/record-market.ts` in `web` the 38 seconds of market that stand there until the live ones arrive.
 
 ## Limits
 
-- On 31 December 2026 the command line was run against the real testnet with `--dry-run` for all three order types, and on 1 January 2027 the page with live rules and prices. Neither of them has sent an order with a real testnet key yet. A made-up key is refused by the testnet as it should be.
-- The page was tried on Windows, at desktop and phone sizes, in Edge, in Firefox and in WebKit, the engine of Safari. It was not tried on a real phone. Where there is no graphics card, a still picture stands in for the coin.
-- It can't cancel orders or show balances and positions.
+- On 1 January 2027 seven market orders with a real key were sent to the testnet and filled: two with the Python code, four from `/your-key` and the first daily order. Limit and stop orders were only checked with `--dry-run` and sent to the made-up exchange of the tests.
+- An order of a visitor is matched with the offers that are in the order book at that moment. It doesn't take them away from others, and there are no fees in the result.
+- The page was tried on Windows in Edge, at desktop, tablet and phone sizes, not on a real phone. Where there is no graphics card, a still picture of the market stands in for the moving one.
+- The prices of the testnet are its own and can be far from those of the real market.
+- The command line can't cancel orders or show balances and positions.
 - It assumes one-way position mode, which is the default of an account.
 - The value of a market order is checked only by the exchange, because the price isn't known before.
 
 ## License
 
-[MIT](LICENSE). The typeface of the page is [Besley](https://github.com/indestructible-type/Besley) under the [SIL Open Font License](web/public/fonts/OFL.txt), and the coin is drawn with [three.js](https://threejs.org) (MIT).
+[MIT](LICENSE). The typeface of the page is [Besley](https://github.com/indestructible-type/Besley) under the [SIL Open Font License](web/public/fonts/OFL.txt), and the market is drawn with [three.js](https://threejs.org) (MIT).

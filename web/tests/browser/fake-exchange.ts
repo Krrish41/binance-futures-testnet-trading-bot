@@ -1,7 +1,7 @@
 /** Stands in for the test exchange, so that the browser tests need neither internet nor a key. */
 import { createHmac } from "node:crypto";
-import type { Page, WebSocketRoute } from "@playwright/test";
-import recorded from "../../src/exchange/recorded-rules.json" with { type: "json" };
+import type { Page, Route, WebSocketRoute } from "@playwright/test";
+import rules from "../../../tests/shared/rules.json" with { type: "json" };
 
 interface Asked {
   id: string;
@@ -14,6 +14,10 @@ type Reply = { status: number; result?: object; error?: { code: number; msg: str
 export const KEY = "k".repeat(40) + "0123456789abcdefghijklmn";
 export const SECRET = "s".repeat(40) + "0123456789abcdefghijklmn";
 export const CLOCK = 1_798_800_000_000;
+const LEVELS = 40;
+const OPEN = { "access-control-allow-origin": "*" };
+
+type Levels = [price: string, quantity: string][];
 
 export class FakeExchange {
   /** Everything that came over the connection for orders. */
@@ -22,28 +26,38 @@ export class FakeExchange {
   order: Reply = { status: 200, result: { orderId: 77, status: "NEW", avgPrice: "0.00" } };
   search: Reply = { status: 400, error: { code: -2013, msg: "Order does not exist." } };
 
-  /** The best prices of contracts that somebody may ask for, bid and ask. */
-  readonly quotes: Record<string, [string, string]> = {};
+  /** The best prices of the three markets, bid and ask. */
+  readonly quotes: Record<string, [bid: number, ask: number]> = {
+    BTCUSDT: [61230.1, 61230.2],
+    ETHUSDT: [1603.15, 1603.21],
+    SOLUSDT: [74.15, 74.16],
+  };
+
+  /** What is offered at each price, from the next change of the price on. */
+  amount = "3";
 
   #stream: WebSocketRoute | null = null;
+  #symbol = "";
+  #last = 100;
 
   static async on(page: Page, { reachable = true } = {}): Promise<FakeExchange> {
     const exchange = new FakeExchange();
     await page.route("**/fapi/v1/exchangeInfo", (route) =>
       reachable
-        ? route.fulfill({ json: { symbols: recorded.symbols }, headers: { "access-control-allow-origin": "*" } })
+        ? route.fulfill({ json: { symbols: rules }, headers: OPEN })
         : route.abort(),
     );
-    await page.route("**/fapi/v1/ticker/bookTicker?*", (route) => {
-      const symbol = new URL(route.request().url()).searchParams.get("symbol");
-      const quote = exchange.quotes[symbol!];
-      return reachable && quote
-        ? route.fulfill({ json: { symbol, bidPrice: quote[0], askPrice: quote[1] }, headers: { "access-control-allow-origin": "*" } })
-        : route.abort();
-    });
+    const forSymbol = (answer: (symbol: string) => object) => (route: Route) =>
+      reachable ? route.fulfill({ json: answer(new URL(route.request().url()).searchParams.get("symbol")!), headers: OPEN }) : route.abort();
+    await page.route("**/fapi/v1/depth?*", forSymbol((symbol) => ({ lastUpdateId: exchange.#last, ...bookAround(...exchange.quotes[symbol]!) })));
+    await page.route("**/fapi/v1/aggTrades?*", forSymbol(() => []));
     await page.routeWebSocket(/fstream\.binancefuture\.com/, (socket) => {
-      if (!reachable) void socket.close();
-      else exchange.#stream = socket;
+      if (!reachable) {
+        void socket.close();
+        return;
+      }
+      exchange.#stream = socket;
+      exchange.#symbol = socket.url().match(/streams=(\w+)@/)![1]!.toUpperCase();
     });
     await page.routeWebSocket(/testnet\.binancefuture\.com\/ws-fapi/, (socket) => {
       if (!reachable) {
@@ -55,24 +69,21 @@ export class FakeExchange {
     return exchange;
   }
 
-  price(bid: string, ask: string): void {
-    if (!this.#stream) throw new Error("The page hasn't asked for prices yet.");
-    this.#stream.send(JSON.stringify({ data: { e: "bookTicker", b: bid, a: ask } }));
-    this.mark(bid);
+  /** The market of the page moves there. Like the exchange it tells only what changed: old prices have no amount any more. */
+  price(bid: number, ask: number): void {
+    const before = bookAround(...this.quotes[this.#symbol]!);
+    const after = bookAround(bid, ask, this.amount);
+    const change = (old: Levels, now: Levels) => [...old.map(([price]) => [price, "0"]), ...now];
+    const update = { e: "depthUpdate", pu: this.#last, U: this.#last + 1, u: this.#last + 1 };
+    this.#last += 1;
+    this.quotes[this.#symbol] = [bid, ask];
+    this.#stream!.send(JSON.stringify({ data: { ...update, b: change(before.bids, after.bids), a: change(before.asks, after.asks) } }));
   }
 
-  /** Comes every second, also when the best prices stay the same. */
-  mark(price: string): void {
-    this.#stream?.send(JSON.stringify({ data: { e: "markPriceUpdate", p: price } }));
-  }
-
-  /** The prices stop, and nobody answers a new connection with one. */
-  async hangUp(): Promise<void> {
+  /** The connection ends, and every new one as well. */
+  async hangUp(page: Page): Promise<void> {
+    await page.routeWebSocket(/fstream\.binancefuture\.com/, (socket) => void socket.close());
     await this.#stream?.close();
-  }
-
-  get isWatched(): boolean {
-    return this.#stream !== null;
   }
 
   #answer(socket: WebSocketRoute, request: Asked): void {
@@ -86,6 +97,13 @@ export class FakeExchange {
     if (reply === "hang up") void socket.close();
     else socket.send(JSON.stringify({ id: request.id, ...reply }));
   }
+}
+
+/** An order book with the same amount at every price. */
+export function bookAround(bid: number, ask: number, amount = "3"): { bids: Levels; asks: Levels } {
+  const levels = (best: number, way: number): Levels =>
+    Array.from({ length: LEVELS }, (_, index) => [(best + way * index * best * 2e-5).toFixed(4), amount]);
+  return { bids: levels(bid, -1), asks: levels(ask, 1) };
 }
 
 /** The signature as the exchange calculates it, written a second time and without the code of the page. */

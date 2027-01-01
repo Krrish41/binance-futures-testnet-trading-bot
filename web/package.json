@@ -2,7 +2,7 @@
   "name": "trial-strike",
   "private": true,
   "version": "1.0.0",
-  "description": "Practice orders for the Binance futures test exchange, struck as coins",
+  "description": "Trial orders with play money against the live order book of the Binance futures test exchange",
   "license": "MIT",
   "type": "module",
   "scripts": {

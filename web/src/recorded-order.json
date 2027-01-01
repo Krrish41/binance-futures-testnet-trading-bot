@@ -1,0 +1,51 @@
+{
+ "last": {
+  "order": {
+   "side": "SELL",
+   "symbol": "BTCUSDT",
+   "quantity": "0.0020",
+   "price": "49436.700000",
+   "orderId": 28762432914,
+   "time": 1798795269952
+  },
+  "written": 1798795269688,
+  "isOpen": true,
+  "payload": {
+   "symbol": "BTCUSDT",
+   "side": "SELL",
+   "type": "MARKET",
+   "quantity": "0.002",
+   "newClientOrderId": "daily-open-1798795269688",
+   "newOrderRespType": "RESULT"
+  },
+  "signed": "symbol=BTCUSDT&side=SELL&type=MARKET&quantity=0.002&newClientOrderId=daily-open-1798795269688&newOrderRespType=RESULT&recvWindow=5000&timestamp=1798795269688&signature=06e0616b00d7\u2026",
+  "record": {
+   "orderId": 28762432914,
+   "symbol": "BTCUSDT",
+   "status": "FILLED",
+   "clientOrderId": "daily-open-1798795269688",
+   "price": "0",
+   "avgPrice": "49436.700000",
+   "origQty": "0.0020",
+   "executedQty": "0.0020",
+   "cumQuote": "98.873400",
+   "cumBase": "0",
+   "timeInForce": "GTC",
+   "type": "MARKET",
+   "reduceOnly": false,
+   "closePosition": false,
+   "side": "SELL",
+   "positionSide": "BOTH",
+   "stopPrice": "0",
+   "workingType": "CONTRACT_PRICE",
+   "priceMatch": "NONE",
+   "selfTradePreventionMode": "EXPIRE_MAKER",
+   "goodTillDate": 0,
+   "priceProtect": false,
+   "origType": "MARKET",
+   "time": 1798795269952,
+   "updateTime": 1798795269952,
+   "pair": "BTCUSDT"
+  }
+ }
+}

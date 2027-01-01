@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from decimal import Decimal
 import hashlib
 import hmac
 import json
@@ -67,6 +68,11 @@ class BinanceFuturesClient:
                 "Set them in the environment or in a .env file, or use --dry-run."
             )
 
+    def read(self, path: str, params: Mapping[str, str]) -> Any:
+        """Ask an address that needs no key."""
+
+        return self._send("GET", path, urlencode(params))
+
     def get_server_time(self) -> int:
         """Milliseconds since 1970 by the clock of the exchange."""
 
@@ -75,11 +81,16 @@ class BinanceFuturesClient:
             raise BinanceAPIError("Binance sent no server time.")
         return body["serverTime"]
 
-    def get_symbol_info(self, symbol: str) -> dict[str, Any]:
+    def get_symbols(self) -> list[dict[str, Any]]:
+        """All symbols with their rules."""
+
         body = self._send("GET", "/fapi/v1/exchangeInfo", "")
         if not isinstance(body, dict) or "symbols" not in body:
             raise BinanceAPIError("Binance sent no list of symbols.")
-        for item in body["symbols"]:
+        return body["symbols"]
+
+    def get_symbol_info(self, symbol: str) -> dict[str, Any]:
+        for item in self.get_symbols():
             if item["symbol"] == symbol:
                 return item
         raise ValidationError(f"symbol {symbol} does not exist on the futures testnet.")
@@ -98,6 +109,23 @@ class BinanceFuturesClient:
             raise BinanceAPIError("Binance answered the search with something unreadable.")
         return body
 
+    def list_orders(self, symbol: str, limit: int) -> list[dict[str, Any]]:
+        """The latest orders of the account, the oldest first."""
+
+        return self._read_list("/fapi/v1/allOrders", {"symbol": symbol, "limit": str(limit)})
+
+    def get_position(self, symbol: str) -> Decimal:
+        """How much of the contract the account holds. It is less than zero after selling."""
+
+        found = self._read_list("/fapi/v3/positionRisk", {"symbol": symbol})
+        return sum((Decimal(item["positionAmt"]) for item in found), Decimal(0))
+
+    def _read_list(self, path: str, params: Mapping[str, str]) -> list[dict[str, Any]]:
+        body = self._send_signed("GET", path, params)
+        if not isinstance(body, list):
+            raise BinanceAPIError("Binance answered with something else than a list.")
+        return body
+
     def sign(self, text: str) -> str:
         return hmac.new(self.api_secret.encode(), text.encode(), hashlib.sha256).hexdigest()
 
@@ -105,8 +133,11 @@ class BinanceFuturesClient:
         self.check_credentials()
         # The time of the exchange, so that a wrong clock on this computer does no harm.
         timestamp = self.get_server_time()
-        text = urlencode({**params, "recvWindow": self.recv_window, "timestamp": timestamp})
+        text = self.write_signed_text(params, timestamp)
         return self._send(method, path, text, signature=self.sign(text))
+
+    def write_signed_text(self, params: Mapping[str, str], timestamp: int) -> str:
+        return urlencode({**params, "recvWindow": self.recv_window, "timestamp": timestamp})
 
     def _send(self, method: str, path: str, text: str, *, signature: str = "") -> Any:
         self.logger.info("%s %s %s", method, path, text)

@@ -6,20 +6,21 @@
 }
 
 :root {
-  --color-cloth: #4a0d1e;
-  --color-deep: #2a0711;
-  --color-well: #1f040c;
-  --color-silver: #eef0f1;
-  --color-steel: #cfc3c6;
-  --color-brass: #f0c879;
+  --color-hall: #04301f;
+  --color-deep: #021a11;
+  --color-light: #f3fbf5;
+  --color-soft: #b9dcc8;
+  --color-copper: #ff7a3c;
+  --color-steel: #b9dcf5;
+  --color-gold: #ffc53d;
 
   --size-small: 0.9375rem;
-  --size-lead: 1.1875rem;
-  --size-sentence: clamp(1.75rem, 2.7vw, 3.25rem);
+  --size-lead: clamp(1.0625rem, 1.15vw, 1.3125rem);
   --size-heading: clamp(1.875rem, 3.3vw, 3.5rem);
-  --size-title: clamp(2.5rem, 4.7vw, 5.25rem);
+  --size-title: clamp(2.5rem, 4.3vw, 5rem);
+  --size-price: clamp(2rem, 3.4vw, 4rem);
 
-  --edge: clamp(1.25rem, 4.2vw, 5rem);
+  --edge: clamp(1.25rem, 3.4vw, 4.5rem);
   --tap: 2.75rem;
 }
 
@@ -32,42 +33,27 @@
   display: none !important;
 }
 
-/* The velvet before the scene is ready, and where there is none. */
 html {
   scroll-behavior: smooth;
-  background: var(--color-cloth) radial-gradient(ellipse 60vw 75vh at 34% 20%, #822a40, #641729 50%, var(--color-cloth)) fixed;
+  background: var(--color-hall);
 }
 
 body {
-  color: var(--color-silver);
+  color: var(--color-light);
   font: 400 1.0625rem/1.55 Besley, Georgia, serif;
   -webkit-font-smoothing: antialiased;
 }
 
 h1,
 h2 {
-  font-weight: 700;
-  line-height: 1.06;
-  letter-spacing: -0.015em;
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
 h1 {
   font-size: var(--size-title);
-}
-
-h2 {
-  font-size: var(--size-heading);
-}
-
-h3 {
-  font-size: 1.0625rem;
-  font-weight: 700;
-}
-
-p {
-  max-width: 40em;
-  text-wrap: pretty;
 }
 
 ol {
@@ -80,44 +66,18 @@ a {
   text-underline-offset: 0.18em;
 }
 
-button,
-input {
-  color: inherit;
-  font: inherit;
-}
-
 button {
   padding: 0;
+  color: inherit;
+  font: inherit;
   background: none;
   border: 0;
   cursor: pointer;
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-brass);
+  outline: 3px solid var(--color-gold);
   outline-offset: 3px;
-  border-radius: 4px;
-}
-
-pre {
-  color: var(--color-silver);
-  font: 400 0.9375rem/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.small {
-  color: var(--color-steel);
-  font-size: var(--size-small);
-}
-
-.sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 .skip {
@@ -127,7 +87,7 @@ pre {
   left: 0.5rem;
   padding: 0.5rem 1rem;
   color: var(--color-deep);
-  background: var(--color-silver);
+  background: var(--color-light);
   transform: translateY(-200%);
 }
 
@@ -135,34 +95,58 @@ pre {
   transform: none;
 }
 
-#scene {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100vh;
-  height: 100lvh;
-  opacity: 0;
+/* ----------------------------------------------------------------- market */
+
+/* The still picture shows until the scene is ready, and stays where there is no graphics card. */
+.market {
+  position: relative;
+  min-height: max(100vh, 38rem);
+  min-height: max(100svh, 38rem);
+  overflow: hidden;
+  background: var(--color-hall) url("/market.webp") center / cover;
 }
 
-.has-scene #scene {
+#scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+
+#scene[data-state="live"] {
   opacity: 1;
-  transition: opacity 0.35s;
+}
+
+.front {
+  position: relative;
+  padding: 0 var(--edge) 2rem;
+}
+
+/* Between the words the pointer belongs to the market behind them. */
+.front,
+.words,
+.act {
+  pointer-events: none;
 }
 
 .top,
-main,
-footer {
-  position: relative;
+.words > *,
+.act > * {
+  pointer-events: auto;
 }
 
-/* ----------------------------------------------------------------- header */
+.words > .act {
+  pointer-events: none;
+}
 
 .top {
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
   gap: 0 2rem;
-  padding: 0.75rem var(--edge) 0;
+  padding-top: 0.75rem;
 }
 
 .name {
@@ -175,6 +159,7 @@ nav a {
   align-items: center;
   min-height: var(--tap);
   text-decoration: none;
+  white-space: nowrap;
 }
 
 nav {
@@ -182,762 +167,800 @@ nav {
   gap: 0 clamp(1rem, 2vw, 1.75rem);
 }
 
-nav a:hover,
-.name:hover {
-  text-decoration: underline;
+.words {
+  max-width: 62rem;
+  margin-top: clamp(0.5rem, 2.4vh, 1.75rem);
 }
 
-/* ------------------------------------------------------------------- hero */
-
-.hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-  align-items: center;
-  gap: clamp(1rem, 4vw, 5rem);
-  min-height: calc(100vh - 3.5rem);
-  min-height: calc(100svh - 3.5rem);
-  padding: 1rem var(--edge) 2.5rem;
+.words h1 {
+  max-width: 11em;
 }
 
-.lead {
-  max-width: 34em;
-  margin-top: 1.5rem;
+.words > p:not(.price) {
+  max-width: 33em;
+  margin-top: 1rem;
   font-size: var(--size-lead);
 }
 
-.lead strong {
-  display: block;
-  color: var(--color-brass);
-  font-size: 1.15em;
-}
-
-.coin-place {
-  position: relative;
-  justify-self: center;
-  width: min(100%, 66vh, 40rem);
-  aspect-ratio: 1;
-}
-
-.coin-touch {
-  position: absolute;
-  inset: 4%;
-  color: transparent;
-  border-radius: 50%;
-  touch-action: pan-y;
-  user-select: none;
-  cursor: grab;
-}
-
-.coin-touch:active {
-  cursor: grabbing;
-}
-
-.coin-touch:focus-visible {
-  border-radius: 50%;
-}
-
-.still {
-  width: 100%;
-  height: auto;
-}
-
-.order {
-  margin-top: clamp(1.25rem, 3.4vh, 2.25rem);
-}
-
-.line {
+.act {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 0.36em;
-  min-height: 1.4em;
-  font-size: var(--size-sentence);
-  font-weight: 500;
-  line-height: 1.3;
+  gap: 1rem;
+  margin-top: clamp(1rem, 3vh, 1.75rem);
 }
 
-/* The line is a background, so that the area to tap can be higher than the letters. */
-.word,
-.number {
-  --line: rgb(240 200 121 / 45%);
-  min-height: max(var(--tap), 1.34em);
-  padding: 0;
-  color: var(--color-brass);
-  font-weight: 700;
-  background: linear-gradient(var(--line), var(--line)) 0 calc(50% + 0.61em) / 100% 3px no-repeat;
-  border: 0;
-  border-radius: 0;
+.press {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
 }
 
-.word:hover,
-.number:hover {
-  --line: var(--color-brass);
+.press:not(:has(button:not([hidden]))) {
+  display: none;
 }
 
-.word[aria-haspopup]::after {
-  display: inline-block;
-  width: 0.32em;
-  height: 0.32em;
-  margin-left: 0.24em;
-  border: solid currentcolor;
-  border-width: 0 0.09em 0.09em 0;
-  content: "";
-  transform: translateY(-0.22em) rotate(45deg);
-}
-
-.number {
-  width: 4ch;
-  cursor: ew-resize;
-}
-
-.number:focus {
-  cursor: text;
-}
-
-.ruler {
-  position: absolute;
-  font-weight: 700;
-  white-space: pre;
-  visibility: hidden;
-}
-
-.number[aria-invalid="true"] {
-  color: #fff;
-  background-image: repeating-linear-gradient(90deg, #fff 0 7px, transparent 7px 11px);
-}
-
-.steps {
-  display: inline-flex;
-  gap: 0.35rem;
-  margin-left: 0.2rem;
-}
-
-.steps button {
+.press button,
+.close,
+.button {
   display: grid;
   place-items: center;
-  width: var(--tap);
-  height: var(--tap);
-  font-size: 1.5rem;
-  font-weight: 500;
-  line-height: 1;
-  background: rgb(31 4 12 / 55%);
-  border-radius: 50%;
-  touch-action: manipulation;
-  user-select: none;
-}
-
-.steps button:hover {
-  background: var(--color-well);
-}
-
-.steps button:active {
+  min-height: 4rem;
+  padding: 0.5rem 2rem;
   color: var(--color-deep);
-  background: var(--color-brass);
-}
-
-.verdict {
-  margin-top: 1rem;
-}
-
-.order .verdict {
-  min-height: calc(1.55em + var(--tap) + 0.5rem);
-}
-
-.verdict p::first-letter {
-  text-transform: uppercase;
-}
-
-.verdict[data-state="wrong"] p {
-  color: #fff;
-  font-weight: 700;
-}
-
-.fixes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1.25rem;
-}
-
-.send {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1.5rem;
-}
-
-.strike,
-.quiet {
-  min-height: 3.25rem;
-  padding: 0.5rem 1.5rem;
-  font-weight: 700;
-  border-radius: 1.625rem;
-}
-
-.strike {
-  color: var(--color-deep);
-  background: var(--color-silver);
-}
-
-.strike:hover {
-  background: #fff;
-}
-
-.strike:active {
-  transform: scale(0.98);
-}
-
-.strike:disabled {
-  color: var(--color-silver);
-  background: rgb(31 4 12 / 70%);
-  cursor: not-allowed;
-}
-
-.quiet {
-  border: 2px solid currentcolor;
-}
-
-.quiet:hover {
-  color: var(--color-deep);
-  background: var(--color-silver);
-  border-color: var(--color-silver);
-}
-
-.link {
-  min-height: var(--tap);
-  text-decoration: underline;
-  text-underline-offset: 0.18em;
-}
-
-.link:hover {
-  color: var(--color-brass);
-}
-
-.market {
-  max-width: none;
-  min-height: 1.55em;
-  color: var(--color-steel);
-  font-size: var(--size-small);
-}
-
-.misprints {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 1.1rem;
-  max-width: none;
-  margin-top: 0.75rem;
-  font-size: var(--size-small);
-}
-
-/* Beside the coin both lines may use the gap before it, so that they don't break. */
-@media (min-width: 60.01rem) {
-  .market,
-  .misprints {
-    margin-right: -4vw;
-  }
-}
-
-@media (min-width: 60.01rem) and (max-height: 52rem) {
-  .hero {
-    padding-top: 0.5rem;
-  }
-
-  .lead,
-  .order {
-    margin-top: 1rem;
-  }
-}
-/* ---------------------------------------------------------- own selection */
-
-.choices {
-  position: fixed;
-  inset: auto;
-  width: min(25rem, calc(100vw - 2rem));
-  max-height: min(25rem, calc(100vh - 2rem));
-  padding: 0.5rem;
-  overflow: auto;
-  color: var(--color-silver);
-  background: var(--color-well);
-  border: 1px solid rgb(240 200 121 / 35%);
-  border-radius: 1rem;
-  box-shadow: 0 1.5rem 3rem rgb(0 0 0 / 50%);
-  overscroll-behavior: contain;
-  scrollbar-color: var(--color-steel) transparent;
-}
-
-.choices input {
-  width: 100%;
-  min-height: var(--tap);
-  padding: 0 0.75rem;
-  background: rgb(255 255 255 / 8%);
-  border: 0;
-  border-radius: 0.6rem;
-}
-
-.choices input::placeholder {
-  color: var(--color-steel);
-}
-
-.choices button {
-  display: block;
-  width: 100%;
-  min-height: var(--tap);
-  padding: 0.45rem 0.75rem;
-  line-height: 1.35;
-  text-align: left;
-  border-radius: 0.6rem;
-}
-
-.choices button:hover,
-.choices button:focus-visible {
-  background: rgb(255 255 255 / 10%);
-  outline-offset: -3px;
-}
-
-.choices [aria-selected="true"] strong {
-  color: var(--color-brass);
-}
-
-.choices small {
-  display: block;
-  color: var(--color-steel);
-  font-size: var(--size-small);
-}
-
-.choices p {
-  padding: 0.75rem;
-}
-
-/* ------------------------------------------------------------------- edge */
-
-.edge {
-  height: 260vh;
-  height: 260svh;
-}
-
-/* If the window is lower than the stage, the stage scrolls to its end first and stays then. */
-.stay {
-  --stage: max(100vh, 42rem);
-  --stage: max(100svh, 42rem);
-  position: sticky;
-  top: calc(100vh - var(--stage));
-  top: calc(100svh - var(--stage));
-  display: grid;
-  grid-template: "band band" auto "digits digits" auto "text work" auto / minmax(0, 1fr) minmax(0, 1fr);
-  column-gap: clamp(3rem, 14vw, 16rem);
-  align-content: center;
-  height: var(--stage);
-  padding: 1.25rem var(--edge);
-}
-
-.edge-text {
-  grid-area: text;
-  display: grid;
-  gap: 1.25rem;
-  align-content: start;
-}
-
-.band {
-  grid-area: band;
-  height: clamp(6rem, 22vh, 15rem);
-}
-
-.digits {
-  display: grid;
-  grid-area: digits;
-  grid-template-columns: repeat(64, 1fr);
-  margin-bottom: clamp(1.5rem, 9vh, 6rem);
-  color: var(--color-steel);
-  font: 400 clamp(0.75rem, 1.1vw, 1.25rem)/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 1.25rem;
+  font-weight: 800;
   text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: 0.5rem;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 55%), 0 0.75rem 2rem rgb(0 20 12 / 45%);
+  transition: transform 0.12s, filter 0.12s;
 }
 
-.digits li {
-  transition: color 1.2s;
+.press button:active,
+.close:active,
+.button:active {
+  transform: translateY(2px) scale(0.985);
 }
 
-.digits .moved {
-  color: var(--color-brass);
-  transition: none;
+.buy {
+  background: var(--color-copper);
 }
 
-.edge-work {
-  grid-area: work;
+.sell {
+  background: var(--color-steel);
 }
 
-.signed {
-  max-width: none;
-  margin-block: 0.35rem 1rem;
-  color: var(--color-steel);
-  font: 400 0.9375rem/1.6 ui-monospace, "Cascadia Mono", Consolas, monospace;
-  overflow-wrap: anywhere;
+.close {
+  background: var(--color-gold);
 }
 
-.signed b {
-  color: var(--color-silver);
-  font-weight: 400;
+.choice {
+  display: flex;
+  background: var(--color-deep);
+  border-radius: 0.5rem;
 }
 
-.signed mark {
+.choice button {
+  flex: 1;
+  min-width: 4rem;
+  min-height: 4rem;
+  font-weight: 700;
+  border-radius: 0.5rem;
+}
+
+.choice [aria-checked="true"] {
   color: var(--color-deep);
-  background: var(--color-brass);
-  border-radius: 3px;
+  background: var(--color-light);
 }
 
-p.moved {
-  font-size: var(--size-lead);
-  font-weight: 700;
-}
-
-.edge-work .quiet {
-  margin-block: 0.75rem 1.5rem;
-}
-
-/* ------------------------------------------------------------------- tray */
-
-.tray {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-  gap: 3rem clamp(2rem, 5vw, 5rem);
+.receipt {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  min-height: 100vh;
-  min-height: 100svh;
-  padding: clamp(3rem, 10vh, 7rem) var(--edge);
-}
-
-.tray-text {
-  display: grid;
-  gap: 1.25rem;
-  justify-items: start;
-}
-
-#tray-status {
-  scroll-margin-top: 1.5rem;
-  font-size: var(--size-lead);
-  font-weight: 700;
-}
-
-.slots {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(0.9rem, 1.6vw, 1.75rem) clamp(0.75rem, 1.6vw, 1.75rem);
-  width: 100%;
-  max-width: 52rem;
-}
-
-.slot {
-  display: block;
-  aspect-ratio: 1;
-  border-radius: 50%;
-}
-
-.slots p {
-  min-height: 2.9em;
-  margin-top: 0.5rem;
-  color: var(--color-steel);
-  font-size: 0.875rem;
-  line-height: 1.35;
-  text-align: center;
-  text-wrap: balance;
-}
-
-.talk {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: inherit;
-  gap: 2rem clamp(2rem, 5vw, 5rem);
-}
-
-.talk pre {
-  margin-top: 0.5rem;
-  color: var(--color-steel);
-}
-
-/* -------------------------------------------------------------------- key */
-
-.key {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 2rem clamp(2rem, 5vw, 5rem);
-  align-items: center;
-  min-height: 100vh;
-  min-height: 100svh;
-  padding: clamp(3rem, 10vh, 7rem) var(--edge);
-}
-
-.key-text {
-  display: grid;
-  gap: 1.25rem;
-}
-
-.key-text h2 {
-  max-width: 17em;
-}
-
-#key-form {
-  display: grid;
-  gap: 0.35rem;
-  max-width: 34rem;
-}
-
-#key-form label {
-  font-weight: 700;
-}
-
-#key-form input {
-  min-height: 3.25rem;
-  margin-bottom: 0.75rem;
-  padding: 0 1rem;
-  font: 400 1rem ui-monospace, "Cascadia Mono", Consolas, monospace;
-  background: rgb(31 4 12 / 72%);
-  border: 2px solid rgb(207 195 198 / 55%);
+  gap: 0.75rem 1.75rem;
+  padding: 0.9rem 0.9rem 0.9rem 1.25rem;
+  background: var(--color-deep);
   border-radius: 0.75rem;
 }
 
-#key-form input:focus {
-  border-color: var(--color-brass);
-  outline: none;
+.receipt p {
+  line-height: 1.35;
 }
 
-.coin-rest {
-  justify-self: center;
-  width: min(62%, 48vh);
-  aspect-ratio: 1;
+.receipt strong {
+  display: block;
+  min-height: 1.35em;
+  font-size: 1.375rem;
+  font-weight: 800;
 }
 
-/* --------------------------------------------------------------- terminal */
+.receipt span {
+  color: var(--color-soft);
+  font-size: var(--size-small);
+}
+
+[data-way="up"] {
+  color: #6dffb0;
+}
+
+[data-way="down"] {
+  color: #ffb199;
+}
+
+.word {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.6rem 1rem;
+  font-size: var(--size-lead);
+  font-weight: 700;
+  line-height: 1.4;
+  background: var(--color-deep);
+  border-radius: 0.5rem;
+}
+
+/* Until the scene moves them, these three stand where the still picture has room for them. */
+.price {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  justify-items: center;
+  font-size: var(--size-price);
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(61vw, 25svh) translate(-50%, -100%);
+  will-change: transform;
+}
+
+.price small {
+  margin-top: 0.5rem;
+  color: var(--color-light);
+  font-size: var(--size-small);
+  font-weight: 400;
+}
+
+.side {
+  /* On the metal nobody sees this shine. Where the gap is wide, it keeps the words readable. */
+  --metal: #f58a4e;
+  position: absolute;
+  top: 0;
+  left: var(--edge);
+  color: #0b0502;
+  text-shadow: 0 0 0.25em var(--metal), 0 0 0.5em var(--metal), 0 0 1em var(--metal);
+  font-weight: 600;
+  line-height: 1.3;
+  pointer-events: none;
+  transform: translateY(var(--foot, 84svh)) translateY(-100%);
+  will-change: transform;
+}
+
+.side strong {
+  display: block;
+  font-size: 1.5rem;
+  font-weight: 900;
+}
+
+.sellers {
+  --metal: #a9c9e6;
+  right: var(--edge);
+  left: auto;
+  color: var(--color-deep);
+  text-align: right;
+}
+
+.tip {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  padding: 0.45rem 0.8rem 0.5rem;
+  color: var(--color-deep);
+  font-size: var(--size-small);
+  line-height: 1.3;
+  white-space: nowrap;
+  background: var(--color-light);
+  border-radius: 0.5rem;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.tip strong {
+  display: block;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.tool {
+  position: absolute;
+  top: 5rem;
+  right: var(--edge);
+  font-size: var(--size-small);
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.tool h2 {
+  margin-bottom: 0.35rem;
+  color: var(--color-gold);
+  font-size: 1.25rem;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.tool > * {
+  max-width: 21rem;
+}
+
+.tool p + p {
+  margin-top: 0.6rem;
+}
+
+.tool strong {
+  display: block;
+  font-size: 1.1875rem;
+  font-weight: 800;
+}
+
+/* ----------------------------------------------------------- that second */
+
+/* Rolled metal like the plates above: fine lines, and a light that follows the pointer. */
+.second,
+.terminal {
+  --lines: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='300'%3E%3Cfilter id='a' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .55' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0 0 0 -.2'/%3E%3C/filter%3E%3Crect width='900' height='300' filter='url(%23a)'/%3E%3C/svg%3E");
+  position: relative;
+  padding: clamp(3rem, 9vh, 6rem) var(--edge);
+  color: var(--color-deep);
+}
+
+.second h2,
+.terminal h2 {
+  font-size: var(--size-heading);
+}
+
+.second {
+  background:
+    radial-gradient(46rem 30rem at var(--light-x, 78%) var(--light-y, 12%), #ffc39b, transparent),
+    var(--lines),
+    linear-gradient(100deg, #ff8a4f, #f0662a 45%, #ff8a50 72%, #e85c22);
+}
+
+/* Milled into the metal like the price scale. */
+.clock {
+  position: absolute;
+  top: clamp(2rem, 7vh, 5rem);
+  right: var(--edge);
+  color: #8f3209;
+  font-size: clamp(4rem, 9.4vw, 11.5rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  text-shadow: 0 0.014em 0 #ffbf98, 0 -0.012em 0 #5d1d02;
+}
+
+.clock:empty {
+  display: none;
+}
+
+.lead {
+  max-width: 42em;
+  font-weight: 500;
+  margin-top: 1rem;
+  font-size: var(--size-lead);
+}
+
+.way {
+  position: relative;
+  margin-top: clamp(1.5rem, 5vh, 3rem);
+}
+
+.groove {
+  position: relative;
+  height: 9rem;
+  border-bottom: 0.5rem solid var(--color-deep);
+}
+
+.runner {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 9rem;
+  height: 9rem;
+  transition: transform 0.9s cubic-bezier(0.3, 0.1, 0.25, 1);
+  will-change: transform;
+}
+
+.stations {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.stations button {
+  position: relative;
+  display: grid;
+  gap: 0.15rem;
+  justify-items: center;
+  padding: 1rem 0.25rem 1.25rem;
+  border-radius: 0 0 0.75rem 0.75rem;
+}
+
+.stations strong {
+  font-size: clamp(1.0625rem, 1.9vw, 2rem);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.stations span {
+  min-height: 1.55em;
+  font-size: var(--size-lead);
+}
+
+.stations [aria-selected="true"] {
+  color: var(--color-light);
+  background: var(--color-deep);
+}
+
+.evidence {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 1.5rem clamp(1.5rem, 4vw, 4rem);
+  align-items: start;
+  min-height: 19rem;
+  margin-top: 1.5rem;
+  padding: clamp(1.25rem, 2.4vw, 2.5rem);
+  color: var(--color-light);
+  background: var(--color-deep);
+  border-radius: 0.75rem;
+}
+
+.evidence h3 {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.evidence .note {
+  display: none;
+  color: var(--color-gold);
+}
+
+.evidence p {
+  margin-top: 0.5rem;
+  font-size: var(--size-lead);
+}
+
+.evidence pre {
+  color: var(--color-soft);
+  font-size: clamp(0.9375rem, 1.05vw, 1.1875rem);
+}
+
+/* The whole answer of the exchange is long, so it stands in two columns. */
+.evidence .long {
+  columns: 2;
+}
+
+.evidence b {
+  color: var(--color-gold);
+  font-weight: 400;
+}
+
+pre,
+code {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+}
+
+code {
+  font-size: 0.92em;
+}
+
+pre {
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+/* -------------------------------------------------------------- terminal */
 
 .terminal {
   display: grid;
-  grid-template: "title title" auto "command command" auto "text coin" 1fr / minmax(0, 1fr) minmax(0, 1fr);
-  gap: 1.75rem clamp(2rem, 5vw, 5rem);
-  min-height: 92vh;
-  min-height: 92svh;
-  padding: clamp(3rem, 14vh, 9rem) var(--edge) clamp(2rem, 5vh, 4rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 2rem clamp(2rem, 5vw, 6rem);
+  align-items: center;
+  background:
+    radial-gradient(46rem 30rem at var(--light-x, 30%) var(--light-y, 20%), #f2faff, transparent),
+    var(--lines),
+    linear-gradient(100deg, #bfe0f7, #94bede 48%, #c4e3f8 74%, #8db8da);
 }
 
-.terminal h2 {
-  grid-area: title;
-}
-
-.terminal-text {
+.pair {
   display: grid;
-  grid-area: text;
-  gap: 1.5rem;
-  align-content: start;
-  justify-items: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
 }
 
-.coin-end {
-  grid-area: coin;
-  place-self: center;
-  width: min(80%, 42vh);
-  aspect-ratio: 1;
+.terminal .pair,
+.words > .pair {
+  max-width: 34rem;
+  margin-top: 1.75rem;
+}
+
+.button {
+  padding: 0.5rem 1.25rem;
+  background: var(--color-gold);
+}
+
+.shell {
+  color: var(--color-light);
+  background: var(--color-deep);
+  border-radius: 0.75rem;
+  box-shadow: 0 2rem 4rem rgb(4 40 70 / 35%);
+}
+
+.shell-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.35rem 0.5rem 0.35rem 1.5rem;
+  color: var(--color-soft);
+  font-size: var(--size-small);
+  border-bottom: 1px solid rgb(185 220 200 / 25%);
+}
+
+.shell-top button {
+  min-width: 5rem;
+  min-height: var(--tap);
+  padding: 0 0.75rem;
+  color: var(--color-light);
+  font-weight: 700;
+  border-radius: 0.5rem;
+}
+
+.shell pre {
+  min-height: 13rem;
+  padding: 1.25rem 1.5rem 1.75rem;
+  font-size: clamp(0.9375rem, 1.1vw, 1.125rem);
+  line-height: 1.6;
 }
 
 #command {
-  grid-area: command;
-  color: var(--color-brass);
-  font-size: clamp(1rem, 1.25vw, 1.5rem);
+  color: var(--color-gold);
+}
+
+#command span {
+  display: inline-block;
+}
+
+.rest {
+  visibility: hidden;
 }
 
 footer {
-  padding: 1.25rem var(--edge) 1.75rem;
-  color: var(--color-steel);
+  padding: 1.75rem var(--edge);
+  color: var(--color-soft);
   font-size: var(--size-small);
 }
 
 .noscript {
-  position: relative;
+  position: fixed;
+  inset: auto 0 0;
   padding: 1rem var(--edge);
+  color: var(--color-deep);
+  background: var(--color-gold);
 }
 
-/* -------------------------------------------------------- unknown address */
+/* ------------------------------------------------------------ an own key */
 
-.lost {
-  display: grid;
-  gap: 1.5rem;
-  justify-items: start;
-  align-content: center;
-  min-height: calc(100vh - 3.5rem);
-  min-height: calc(100svh - 3.5rem);
-  padding: 2rem var(--edge) 4rem;
+.own .words {
+  max-width: min(46rem, 47vw);
 }
 
-.lost img {
-  width: min(60vw, 20rem);
-  height: auto;
+.own h1 {
+  width: max-content;
+  max-width: 100%;
 }
 
-.lost .strike {
-  display: flex;
-  align-items: center;
-  text-decoration: none;
-}
-
-/* ------------------------------------------------------- no graphics card */
-
-.no-scene #scene {
+/* The form stands where they would be. */
+.own .side {
   display: none;
 }
 
-.no-scene .band {
-  height: 1rem;
+.amounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 1rem;
 }
 
-.no-scene .slot {
-  background: var(--color-well);
+.own-order {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  padding: 1.25rem;
+  background: var(--color-hall);
+  border-radius: 0.75rem;
+  box-shadow: 0 1.5rem 3rem rgb(0 20 12 / 55%);
 }
 
-.no-scene .slot[data-side] {
-  background: var(--color-well) url("/coin.webp") center / 92% no-repeat;
+.own-order label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: var(--size-small);
 }
 
-.no-scene .slot[data-side="SELL"] {
-  filter: grayscale(1) brightness(1.15);
+.own-order input {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0 0.9rem;
+  color: var(--color-deep);
+  font: inherit;
+  font-size: 1.125rem;
+  background: var(--color-light);
+  border: 0;
+  border-radius: 0.5rem;
 }
 
-/* ---------------------------------------------------------- small windows */
+.own-order .choice button {
+  min-height: 3rem;
+}
 
-@media (max-width: 60rem) {
-  .hero,
-  .tray,
-  .talk,
-  .key {
-    grid-template-columns: minmax(0, 1fr);
+.warning {
+  color: var(--color-gold);
+  font-weight: 700;
+}
+
+/* Only for a real pointer: after a touch such a colour would stay. */
+@media (hover: hover) {
+  nav a:hover,
+  .name:hover {
+    text-decoration: underline;
   }
 
-  .hero {
-    gap: 0;
-    align-items: start;
-    min-height: 0;
+  .press button:hover,
+  .close:hover,
+  .button:hover {
+    filter: brightness(1.08);
   }
 
-  /* The coin lies right above the sentence, so that one sees it while changing the order. */
-  .desk {
-    display: contents;
+  .stations button:not([aria-selected="true"]):hover {
+    background: rgb(255 255 255 / 22%);
   }
 
-  .coin-place {
-    width: min(70vw, 29vh, 22rem);
-    margin-top: 1rem;
-    scroll-margin-top: 0.5rem;
+  .shell-top button:hover {
+    background: rgb(185 220 245 / 18%);
+  }
+}
+
+/* --------------------------------------------------------------- windows */
+
+@media (max-width: 1600px) {
+  .tool > * {
+    max-width: 17rem;
   }
 
-  .order,
-  .misprints {
-    order: 1;
+  .tool strong {
+    font-size: 1.0625rem;
   }
 
-  .order {
-    margin-top: 1rem;
+  .receipt {
+    gap: 0.75rem 1rem;
+    padding-left: 1rem;
   }
 
-  .coin-rest {
-    width: min(60vw, 16rem);
+  .close {
+    padding-inline: 1.25rem;
   }
 
-  .stay {
-    --stage: max(100vh, 47rem);
-    --stage: max(100svh, 47rem);
-    grid-template: "band" auto "digits" auto "text" auto "work" 1fr / minmax(0, 1fr);
-    gap: 1.25rem;
-    align-content: start;
-    padding-top: 1rem;
+  .receipt strong {
+    font-size: 1.1875rem;
+  }
+}
+
+@media (max-width: 1180px) {
+  .tool {
+    display: none;
   }
 
-  .band {
-    height: 5.5rem;
+  .clock {
+    font-size: 7.5vw;
   }
 
-  .digits {
-    margin-bottom: 0;
+  .own .words {
+    max-width: 46rem;
+  }
+
+  /* Here the words take the place above the gap, so the price stands with them. */
+  .price {
+    position: static;
+    grid-auto-flow: column;
+    gap: 0.6rem;
+    align-items: baseline;
+    justify-content: start;
+    margin-top: 0.9rem;
+    transform: none !important;
+  }
+
+  .price small {
+    margin: 0;
   }
 
   .terminal {
-    grid-template: "title" auto "command" auto "text" auto / minmax(0, 1fr);
-    min-height: 0;
-  }
-
-  .coin-end {
-    display: none;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 40rem) {
-  :root {
-    --size-sentence: 1.55rem;
-    --size-lead: 1.0625rem;
+/* A tablet has room for it between the buttons and the market. */
+@media (min-width: 761px) and (max-width: 1180px) and (min-height: 900px) {
+  .tool {
+    display: block;
+    position: relative;
+    inset: auto;
+    margin: 0 var(--edge);
   }
 
-  .top {
-    padding-top: 0.25rem;
+  .tool > * {
+    max-width: none;
+  }
+}
+
+@media (max-aspect-ratio: 9/10) {
+  .market {
+    background-image: url("/market-phone.webp");
+  }
+}
+
+@media (max-width: 760px) {
+  .wide {
+    display: none !important;
   }
 
-  nav {
-    justify-content: space-between;
+  .words > p:not(.price) {
+    margin-top: 0.75rem;
+  }
+
+  .choice,
+  .press,
+  .receipt {
     width: 100%;
   }
 
-  nav {
-    gap: 0 0.5rem;
-    font-size: var(--size-small);
-  }
-
-  nav a {
-    white-space: nowrap;
-  }
-
-  #price-line > span:not(.steps) {
-    order: 1;
-  }
-
-  .lead {
-    margin-top: 1rem;
-  }
-
-  .line {
-    gap: 0 0.3em;
-    min-height: 2.9rem;
-  }
-
-  .steps {
-    gap: 0.25rem;
-    margin-left: 0;
-  }
-
-  .order .verdict {
-    min-height: calc(3.1em + var(--tap) + 0.5rem);
-  }
-
-  .edge-text {
+  .act,
+  .press {
     gap: 0.75rem;
   }
 
-  .edge-text p {
-    font-size: 1rem;
-    line-height: 1.45;
+  .press {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .edge-work .quiet {
-    margin-bottom: 1rem;
+  .price {
+    font-size: clamp(1.75rem, 8.2vw, 2rem);
   }
 
-  .digits {
-    grid-template-columns: repeat(32, 1fr);
+  .choice button,
+  .press button,
+  .close {
+    min-height: 3.25rem;
   }
 
-  .signed {
-    font-size: 0.75rem;
-    line-height: 1.5;
+  .press button,
+  .button {
+    padding: 0.5rem 0.25rem;
+    font-size: clamp(0.9375rem, 4.3vw, 1.0625rem);
   }
 
-  .slots {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .receipt {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 1rem;
   }
 
-  .slots p {
+  .receipt p:first-child {
+    width: 100%;
+  }
+
+  .receipt strong {
+    font-size: clamp(1rem, 4.7vw, 1.25rem);
+  }
+
+  .receipt .gain {
+    flex: 1;
+  }
+
+  .close {
+    padding: 0.5rem 1.5rem;
+  }
+
+  .side {
+    color: #ffa274;
     font-size: 0.8125rem;
+    text-shadow: none;
+    transform: translateY(calc(var(--ground, 88svh) + 0.5rem));
+  }
+
+  .sellers {
+    color: var(--color-steel);
+  }
+
+  .side strong {
+    font-size: 1.125rem;
+  }
+
+  .side span {
+    display: block;
+    max-width: 9em;
+  }
+
+  /* The coin needs the place. */
+  .market:has(.receipt:not([hidden])) .side {
+    visibility: hidden;
+  }
+
+  .clock {
+    position: static;
+    margin-bottom: 0.75rem;
+    font-size: 21vw;
+    white-space: nowrap;
+  }
+
+  .terminal .pair,
+  .words > .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .groove {
+    height: 4rem;
+    border-bottom-width: 0.375rem;
+  }
+
+  .runner {
+    width: 3.75rem;
+    height: 3.75rem;
+  }
+
+  /* Each as wide as its word, because five equal columns are too narrow for the longest. */
+  .stations {
+    grid-template-columns: repeat(5, auto);
+  }
+
+  .stations button {
+    padding-inline: 0;
+  }
+
+  .stations span {
+    display: none;
+  }
+
+  .stations strong {
+    font-size: 0.8125rem;
+  }
+
+  .evidence {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 12rem;
+  }
+
+  .evidence .long {
+    columns: 1;
+  }
+
+  /* Five of them have no room beside each other, so only the open one is shown. */
+  .evidence .note {
+    display: block;
+  }
+
+  .own-order .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A phone held sideways: the buttons have to stand on the first screen. */
+@media (max-height: 480px) {
+  .words h1 {
+    max-width: none;
+    font-size: 2rem;
   }
 }
 
@@ -950,6 +973,5 @@ footer {
   ::before,
   ::after {
     transition: none !important;
-    animation: none !important;
   }
 }

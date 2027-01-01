@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from decimal import Decimal
 import json
 import logging
 import os
@@ -15,6 +16,7 @@ from trading_bot.bot.client import TESTNET_URLS, BinanceFuturesClient
 from trading_bot.bot.exceptions import TradingBotError
 from trading_bot.bot.logging_config import configure_logging
 from trading_bot.bot.orders import OrderRequest, OrderService, new_client_order_id
+from trading_bot.bot.validators import format_decimal
 
 
 EXAMPLES = """examples:
@@ -109,7 +111,14 @@ def print_answer(answer: dict[str, Any] | None) -> None:
         print(f"Accepted by the testnet: conditional order {answer['algoId']}, status {answer.get('algoStatus')}")
     else:
         print(f"Accepted by the testnet: order {answer.get('orderId')}, status {answer.get('status')}")
-        print(f"Executed {answer.get('executedQty')} at an average price of {answer.get('avgPrice')}")
+        filled = Decimal(answer.get("executedQty", "0"))
+        if not filled:
+            print("Nothing executed yet")
+        elif "avgPrice" in answer:
+            price = format_decimal(Decimal(answer["avgPrice"]))
+            print(f"Executed {format_decimal(filled)} at an average price of {price}")
+        else:
+            print(f"Executed {format_decimal(filled)}, the price could not be read")
 
 
 if __name__ == "__main__":

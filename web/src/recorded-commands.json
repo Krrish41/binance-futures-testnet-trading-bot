@@ -1,0 +1,41 @@
+{
+ "recorded": "2027-01-01",
+ "runs": [
+  {
+   "symbol": "BTCUSDT",
+   "side": "BUY",
+   "command": "python cli.py --symbol BTCUSDT --side BUY --order-type MARKET --quantity 0.002 --dry-run",
+   "output": "MARKET BUY 0.002 BTCUSDT\nDry run: the order fits the rules of the symbol and was not sent.\nLog: logs\\trading_bot.log"
+  },
+  {
+   "symbol": "BTCUSDT",
+   "side": "SELL",
+   "command": "python cli.py --symbol BTCUSDT --side SELL --order-type MARKET --quantity 0.002 --dry-run",
+   "output": "MARKET SELL 0.002 BTCUSDT\nDry run: the order fits the rules of the symbol and was not sent.\nLog: logs\\trading_bot.log"
+  },
+  {
+   "symbol": "ETHUSDT",
+   "side": "BUY",
+   "command": "python cli.py --symbol ETHUSDT --side BUY --order-type MARKET --quantity 0.05 --dry-run",
+   "output": "MARKET BUY 0.05 ETHUSDT\nDry run: the order fits the rules of the symbol and was not sent.\nLog: logs\\trading_bot.log"
+  },
+  {
+   "symbol": "ETHUSDT",
+   "side": "SELL",
+   "command": "python cli.py --symbol ETHUSDT --side SELL --order-type MARKET --quantity 0.05 --dry-run",
+   "output": "MARKET SELL 0.05 ETHUSDT\nDry run: the order fits the rules of the symbol and was not sent.\nLog: logs\\trading_bot.log"
+  },
+  {
+   "symbol": "SOLUSDT",
+   "side": "BUY",
+   "command": "python cli.py --symbol SOLUSDT --side BUY --order-type MARKET --quantity 1 --dry-run",
+   "output": "MARKET BUY 1 SOLUSDT\nDry run: the order fits the rules of the symbol and was not sent.\nLog: logs\\trading_bot.log"
+  },
+  {
+   "symbol": "SOLUSDT",
+   "side": "SELL",
+   "command": "python cli.py --symbol SOLUSDT --side SELL --order-type MARKET --quantity 1 --dry-run",
+   "output": "MARKET SELL 1 SOLUSDT\nDry run: the order fits the rules of the symbol and was not sent.\nLog: logs\\trading_bot.log"
+  }
+ ]
+}

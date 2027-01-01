@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -75,15 +76,27 @@ class OrderService:
             symbol_info=self.client.get_symbol_info(request.symbol),
         )
 
-    def submit(self, request: OrderRequest, client_order_id: str) -> dict[str, Any]:
-        """Check and send the order, and return the answer of the exchange."""
+    def submit(self, request: OrderRequest, client_order_id: str | Callable[[], str]) -> dict[str, Any]:
+        """Check and send the order, and return what the exchange says about it.
+
+        The ID can be a function, for an ID that holds the moment between the check and the sending.
+        """
 
         self.client.check_credentials()
         self.check(request)
+        if callable(client_order_id):
+            client_order_id = client_order_id()
         try:
-            return self.client.place_order(request.path, request.to_api_payload(client_order_id))
+            answer = self.client.place_order(request.path, request.to_api_payload(client_order_id))
         except OutcomeUnknownError as unknown:
             return self._look_up(request, client_order_id, unknown)
+        if "avgPrice" in answer or not Decimal(answer.get("executedQty", "0")):
+            return answer
+        # The testnet says that the order is filled, but not at which price. That stands in the order itself.
+        try:
+            return self.client.find_order(request.path, request.to_search(client_order_id))
+        except TradingBotError:
+            return answer
 
     def _look_up(
         self, request: OrderRequest, client_order_id: str, unknown: OutcomeUnknownError

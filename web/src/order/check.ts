@@ -202,18 +202,3 @@ export function toPayload(order: Order, clientOrderId: string): Payload {
   }
   return payload;
 }
-
-/** The same order for the command line of this project. */
-export function toCommand(order: Order): string {
-  const parts = [
-    "python cli.py",
-    `--symbol ${order.symbol}`,
-    `--side ${order.side}`,
-    `--order-type ${order.orderType}`,
-    `--quantity ${format(order.quantity)}`,
-  ];
-  if (order.price) parts.push(`--price ${format(order.price)}`);
-  if (order.stopPrice) parts.push(`--stop-price ${format(order.stopPrice)}`);
-  if (order.timeInForce && order.timeInForce !== "GTC") parts.push(`--time-in-force ${order.timeInForce}`);
-  return parts.join(" ");
-}
