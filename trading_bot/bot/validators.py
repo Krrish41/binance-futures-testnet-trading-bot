@@ -13,7 +13,9 @@ SIDES = ("BUY", "SELL")
 ORDER_TYPES = ("MARKET", "LIMIT", "STOP")
 TIMES_IN_FORCE = ("GTC", "IOC", "FOK", "GTX")
 # Contracts with a delivery date have it in their name: BTCUSDT_260327.
-SYMBOL_PATTERN = re.compile(r"[A-Z0-9]{3,20}(_\d{6})?")
+SYMBOL_PATTERN = re.compile(r"[A-Z0-9]{3,20}(_[0-9]{6})?")
+# Decimal calculates with 28 digits. Longer numbers would be rounded without a word.
+MOST_DIGITS = 28
 
 
 def parse_positive_decimal(text: str, name: str) -> Decimal:
@@ -24,6 +26,8 @@ def parse_positive_decimal(text: str, name: str) -> Decimal:
     # Decimal also reads "NaN" and "Infinity".
     if not value.is_finite() or value <= 0:
         raise ValidationError(f"{name} {text!r} is not greater than 0.")
+    if len(value.as_tuple().digits) > MOST_DIGITS or abs(value.adjusted()) > MOST_DIGITS:
+        raise ValidationError(f"{name} {text!r} has more than {MOST_DIGITS} digits.")
     return value
 
 

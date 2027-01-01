@@ -1,0 +1,233 @@
+{
+ "recorded": "2027-01-01",
+ "symbols": [
+  {
+   "symbol": "BTCUSDT",
+   "status": "TRADING",
+   "baseAsset": "BTC",
+   "quoteAsset": "USDT",
+   "filters": [
+    {
+     "filterType": "PRICE_FILTER",
+     "tickSize": "0.10",
+     "maxPrice": "809484",
+     "minPrice": "261.10"
+    },
+    {
+     "filterType": "LOT_SIZE",
+     "minQty": "0.0001",
+     "stepSize": "0.0001",
+     "maxQty": "1000"
+    },
+    {
+     "maxQty": "120",
+     "stepSize": "0.0001",
+     "filterType": "MARKET_LOT_SIZE",
+     "minQty": "0.0001"
+    },
+    {
+     "filterType": "MIN_NOTIONAL",
+     "notional": "50"
+    },
+    {
+     "multiplierDecimal": "4",
+     "filterType": "PERCENT_PRICE",
+     "multiplierUp": "1.0500",
+     "multiplierDown": "0.9500"
+    }
+   ],
+   "bid": "49205.00",
+   "ask": "49205.10"
+  },
+  {
+   "symbol": "ETHUSDT",
+   "status": "TRADING",
+   "baseAsset": "ETH",
+   "quoteAsset": "USDT",
+   "filters": [
+    {
+     "filterType": "PRICE_FILTER",
+     "minPrice": "39.86",
+     "maxPrice": "306177",
+     "tickSize": "0.01"
+    },
+    {
+     "maxQty": "10000",
+     "stepSize": "0.001",
+     "filterType": "LOT_SIZE",
+     "minQty": "0.001"
+    },
+    {
+     "stepSize": "0.001",
+     "filterType": "MARKET_LOT_SIZE",
+     "maxQty": "10000",
+     "minQty": "0.001"
+    },
+    {
+     "filterType": "MIN_NOTIONAL",
+     "notional": "20"
+    },
+    {
+     "filterType": "PERCENT_PRICE",
+     "multiplierUp": "1.0500",
+     "multiplierDecimal": "4",
+     "multiplierDown": "0.9500"
+    }
+   ],
+   "bid": "1591.17",
+   "ask": "1591.18"
+  },
+  {
+   "symbol": "SOLUSDT",
+   "status": "TRADING",
+   "baseAsset": "SOL",
+   "quoteAsset": "USDT",
+   "filters": [
+    {
+     "maxPrice": "6857",
+     "filterType": "PRICE_FILTER",
+     "minPrice": "0.4200",
+     "tickSize": "0.0100"
+    },
+    {
+     "filterType": "LOT_SIZE",
+     "minQty": "0.01",
+     "maxQty": "1000000",
+     "stepSize": "0.01"
+    },
+    {
+     "maxQty": "6000",
+     "filterType": "MARKET_LOT_SIZE",
+     "minQty": "0.01",
+     "stepSize": "0.01"
+    },
+    {
+     "notional": "5",
+     "filterType": "MIN_NOTIONAL"
+    },
+    {
+     "multiplierDecimal": "4",
+     "multiplierDown": "0.9500",
+     "filterType": "PERCENT_PRICE",
+     "multiplierUp": "1.0500"
+    }
+   ],
+   "bid": "59.8400",
+   "ask": "59.8500"
+  },
+  {
+   "symbol": "BNBUSDT",
+   "status": "TRADING",
+   "baseAsset": "BNB",
+   "quoteAsset": "USDT",
+   "filters": [
+    {
+     "minPrice": "6.600",
+     "maxPrice": "100000",
+     "filterType": "PRICE_FILTER",
+     "tickSize": "0.010"
+    },
+    {
+     "minQty": "0.01",
+     "stepSize": "0.01",
+     "maxQty": "10000",
+     "filterType": "LOT_SIZE"
+    },
+    {
+     "maxQty": "100000",
+     "minQty": "0.01",
+     "stepSize": "0.01",
+     "filterType": "MARKET_LOT_SIZE"
+    },
+    {
+     "filterType": "MIN_NOTIONAL",
+     "notional": "5"
+    },
+    {
+     "multiplierDown": "0.9500",
+     "filterType": "PERCENT_PRICE",
+     "multiplierUp": "1.0500",
+     "multiplierDecimal": "4"
+    }
+   ],
+   "bid": "465.170",
+   "ask": "465.190"
+  },
+  {
+   "symbol": "XRPUSDT",
+   "status": "TRADING",
+   "baseAsset": "XRP",
+   "quoteAsset": "USDT",
+   "filters": [
+    {
+     "minPrice": "0.0143",
+     "maxPrice": "100000",
+     "tickSize": "0.0001",
+     "filterType": "PRICE_FILTER"
+    },
+    {
+     "maxQty": "1000000",
+     "minQty": "0.1",
+     "stepSize": "0.1",
+     "filterType": "LOT_SIZE"
+    },
+    {
+     "minQty": "0.1",
+     "maxQty": "1000000",
+     "stepSize": "0.1",
+     "filterType": "MARKET_LOT_SIZE"
+    },
+    {
+     "filterType": "MIN_NOTIONAL",
+     "notional": "5"
+    },
+    {
+     "filterType": "PERCENT_PRICE",
+     "multiplierUp": "1.0500",
+     "multiplierDecimal": "4",
+     "multiplierDown": "0.9500"
+    }
+   ],
+   "bid": "0.7404",
+   "ask": "0.7405"
+  },
+  {
+   "symbol": "DOGEUSDT",
+   "status": "TRADING",
+   "baseAsset": "DOGE",
+   "quoteAsset": "USDT",
+   "filters": [
+    {
+     "tickSize": "0.000010",
+     "filterType": "PRICE_FILTER",
+     "maxPrice": "30",
+     "minPrice": "0.002440"
+    },
+    {
+     "minQty": "1",
+     "maxQty": "10000000",
+     "filterType": "LOT_SIZE",
+     "stepSize": "1"
+    },
+    {
+     "stepSize": "1",
+     "minQty": "1",
+     "filterType": "MARKET_LOT_SIZE",
+     "maxQty": "10000000"
+    },
+    {
+     "notional": "5",
+     "filterType": "MIN_NOTIONAL"
+    },
+    {
+     "filterType": "PERCENT_PRICE",
+     "multiplierDecimal": "4",
+     "multiplierUp": "1.0500",
+     "multiplierDown": "0.9500"
+    }
+   ],
+   "bid": "0.046000",
+   "ask": "0.046010"
+  }
+ ]
+}

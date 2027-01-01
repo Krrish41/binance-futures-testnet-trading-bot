@@ -1,8 +1,28 @@
 # Binance Futures Testnet Order Tool
 
-A command-line tool in Python that places market, limit and stop-limit orders on the Binance USD-M Futures **testnet**, the practice exchange with play money. It accepts no other address.
+Places market, limit and stop-limit orders on the Binance USD-M Futures **testnet**, the practice exchange with play money. There are two ways to use it: a page in the browser, where you need neither an installation nor a key, and a command-line tool in Python. Both accept no other address. Neither is made, checked or supported by Binance.
 
-I wrote the signed REST calls directly with `requests` instead of using a ready-made library, so that the code shows how an exchange checks who sent an order. It places single orders. It has no trading strategy and doesn't run by itself.
+I wrote the signed requests myself instead of using a ready-made library, so that the code shows how an exchange checks who sent an order. It places single orders. It has no trading strategy and doesn't run by itself.
+
+## Trial Strike, the page
+
+**[trial-strike.vercel.app](https://trial-strike.vercel.app)**
+
+[![An order as a sentence on the left, the same order struck into a gold coin on the right](docs/order.jpg)](https://trial-strike.vercel.app)
+
+Your order becomes a coin. The faces are buy and sell. If the order breaks a rule of the exchange, you get a misprint: a price between two ticks sits askew, a quantity with a digit too many has a piece missing, an order that is worth too little is tiny. The page says what is wrong and offers the nearest value that fits.
+
+![The edge of the coin unrolled to a bar with 64 notches, with the signature below](docs/signature.jpg)
+
+The edge has 64 notches, one for each character of the signature. Change one digit of the order and most of them move.
+
+- **Without a key,** a practice exchange inside the page answers. It checks the key, the time, the signature and the rules, and uses live prices of the testnet. It fills every size at the best price, which no real market does.
+- **With a key of the testnet,** the order goes to the testnet itself. Your browser signs it and sends it there directly. The page has no server, keeps the key only in the memory of the tab, and its [security rules](vercel.json) let it connect to the testnet and to nothing else.
+- **The same checks as the command line.** The rules are written once in Python and once in TypeScript. Both are tested with one shared list of 485 orders, `tests/shared/order-cases.json`, and have to give the same answer in the same words.
+
+Signed orders go over the WebSocket interface of the testnet, because its REST addresses refuse the question that a browser asks before it sends a key.
+
+## The command line
 
 ```
 > python cli.py --symbol BTCUSDT --side SELL --order-type LIMIT --quantity 0.001 --price 95000 --dry-run
@@ -15,7 +35,7 @@ price 95000.15 is not a multiple of 0.1. The nearest are 95000.1 and 95000.2.
 Log: logs\trading_bot.log
 ```
 
-## Install
+### Install
 
 You need Python 3.11 or later.
 
@@ -25,8 +45,7 @@ pip install -r requirements.txt
 
 That is enough for `--dry-run`. To send orders, create an API key on the [futures testnet](https://testnet.binancefuture.com), copy `.env.example` to `.env` and enter the key and the secret there.
 
-## Place an order
-
+### Place an order
 ```
 python cli.py --symbol BTCUSDT --side BUY --order-type MARKET --quantity 0.001
 python cli.py --symbol BTCUSDT --side SELL --order-type LIMIT --quantity 0.001 --price 95000
@@ -45,8 +64,7 @@ A `STOP` order waits until the price reaches the stop price and then becomes a l
 
 The exit code is 0 if the order was accepted or fits the rules, 1 if it failed, and 2 for a mistake in the options.
 
-## What it takes care of
-
+### What it takes care of
 - **Rules of the symbol.** Before sending, it reads the filters that Binance publishes and checks the smallest and largest quantity and price, the step size, the tick size and the least value of an order. It calculates with `Decimal`, and names the nearest allowed values.
 - **Signature.** Each request is signed with HMAC-SHA256. A test compares the result with the example in the Binance documentation.
 - **Clock.** The timestamp comes from the exchange, so a wrong clock on your computer does no harm.
@@ -63,13 +81,26 @@ python -m pytest
 
 The tests need no keys and no internet. They run the tool against a small exchange in `tests/fake_exchange.py`, which checks key, signature and time on its own and can hang up, answer with errors or have a clock that is hours off.
 
+The page lies in `web/` and needs Node.js 24:
+
+```
+cd web
+npm ci
+npm run dev            # http://localhost:5352
+npm test               # the shared orders, the practice exchange, the security rules
+npm run test:browser   # the whole page in Edge against a made-up exchange
+```
+
+`python -m scripts.write_order_cases` writes the shared list again after a change to the rules, and `python -m scripts.record_rules` the rules and prices that the page shows until the live ones arrive.
+
 ## Limits
 
-- On 31 December 2026 the tool was run against the real testnet with `--dry-run` for all three order types. Sending with a real testnet key was not tried in that check, only against the fake exchange.
+- On 31 December 2026 the command line was run against the real testnet with `--dry-run` for all three order types, and on 1 January 2027 the page with live rules and prices. Sending with a real testnet key has not been tried yet, neither here nor there. A made-up key is refused by the testnet as it should be.
+- The page was tried on Windows, at desktop and phone sizes, in Edge, in Firefox and in WebKit, the engine of Safari. It was not tried on a real phone. Where there is no graphics card, a still picture stands in for the coin.
 - It can't cancel orders or show balances and positions.
 - It assumes one-way position mode, which is the default of an account.
 - The value of a market order is checked only by the exchange, because the price isn't known before.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The typeface of the page is [Besley](https://github.com/indestructible-type/Besley) under the [SIL Open Font License](web/public/fonts/OFL.txt), and the coin is drawn with [three.js](https://threejs.org) (MIT).
