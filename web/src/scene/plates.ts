@@ -27,6 +27,8 @@ export const SPACING = 2.3;
 export const SPEED = SPACING / PLATE_SECONDS;
 export const DEPTH = PLATES * SPACING;
 const TALLEST = 24;
+/** Even the smallest amount is a thin sheet of metal. Without it the bare floor would show between the plate and the river. */
+const THINNEST = 0.5;
 
 /** One moment: what lies in the book up to each step away from the middle, first the buyers and then the sellers. */
 export interface Moment {
@@ -37,7 +39,8 @@ export interface Moment {
   gap: number;
 }
 
-const heightOf = (amount: number, most: number) => TALLEST * Math.sqrt(Math.min(1.4, amount / most));
+const heightOf = (amount: number, most: number) =>
+  amount > 0 ? Math.max(THINNEST, TALLEST * Math.sqrt(Math.min(1.4, amount / most))) : 0;
 
 /** A step of a plate that somebody looks at. */
 export interface Hit {
@@ -64,7 +67,7 @@ export const SHARED = /* glsl */ `
   const float SPEED = ${SPEED.toFixed(4)};
   const float TALLEST = ${TALLEST.toFixed(1)};
 
-  float heightOf(float amount) { return TALLEST * sqrt(clamp(amount / most, 0.0, 1.4)); }
+  float heightOf(float amount) { return amount > 0.0 ? max(${THINNEST.toFixed(1)}, TALLEST * sqrt(min(amount / most, 1.4))) : 0.0; }
 
   /** A blow runs through the metal in a ring. */
   float blow(vec2 at) {

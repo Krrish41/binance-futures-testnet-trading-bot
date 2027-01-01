@@ -135,7 +135,7 @@ export class Stage {
   #place(scene: MarketScene): void {
     const { x, y } = scene.above;
     find("price").style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
-    const foot = scene.project(scene.middle, 5.6, 0).y;
+    const foot = scene.project(scene.middle, 6.2, 0).y;
     const ground = scene.project(scene.middle, 0, 0).y;
     for (const side of this.#sides) {
       side.style.setProperty("--foot", `${foot}px`);

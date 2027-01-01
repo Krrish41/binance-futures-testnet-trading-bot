@@ -9,6 +9,8 @@
   <link rel="canonical" href="https://trial-strike.vercel.app/">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/besley.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/market.webp" as="image" media="(min-aspect-ratio: 9/10)" fetchpriority="high">
+  <link rel="preload" href="/market-phone.webp" as="image" media="(max-aspect-ratio: 9/10)" fetchpriority="high">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Trial Strike: a trial order at the live price">
   <meta property="og:description" content="Buy or sell with play money against the live order book of Binance's test exchange. Once a day the Python tool behind the page sends a real order there.">
@@ -42,10 +44,14 @@
           <p>The prices come live from Binance's test exchange. The money is play money, and your order stays in this browser.</p>
           <p class="price" id="price"><span id="price-now"></span><small id="price-note"></small></p>
           <div class="act" id="act" tabindex="-1">
-            <div class="choice" role="radiogroup" aria-label="Market" id="markets"></div>
+            <div class="choice" role="radiogroup" aria-label="Market" id="markets">
+              <button type="button" role="radio" aria-checked="true" tabindex="0">BTC</button>
+              <button type="button" role="radio" aria-checked="false" tabindex="-1">ETH</button>
+              <button type="button" role="radio" aria-checked="false" tabindex="-1">SOL</button>
+            </div>
             <div class="press" id="press">
-              <button type="button" class="buy" id="buy"></button>
-              <button type="button" class="sell" id="sell"></button>
+              <button type="button" class="buy" id="buy">Buy 0.002 BTC</button>
+              <button type="button" class="sell" id="sell">Sell 0.002 BTC</button>
             </div>
             <div class="receipt" id="receipt" hidden>
               <p role="status"><strong id="filled"></strong> <span id="match"></span></p>
@@ -101,12 +107,9 @@
         <pre><span aria-hidden="true">&gt; </span><span id="command"></span>
 <span id="output"></span></pre>
       </div>
+      <p class="last">Play money only. Trial Strike is not made, checked or supported by Binance, and nothing here is trading advice.</p>
     </section>
   </main>
-
-  <footer>
-    <p>Play money only. Trial Strike is not made, checked or supported by Binance, and nothing here is trading advice.</p>
-  </footer>
   <noscript><p class="noscript">This page needs JavaScript to show the live market.</p></noscript>
 </body>
 </html>

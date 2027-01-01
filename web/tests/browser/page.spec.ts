@@ -41,6 +41,41 @@ test("one press takes the best live offer, and closing it tells what it cost", a
   expect(exchange.asked).toEqual([]);
 });
 
+test("the result of a closed order goes away by itself", async ({ page }) => {
+  await page.clock.install();
+  await open(page);
+  await live(page);
+  await buy(page).click();
+  await close(page).click();
+  await expect(word(page)).toContainText("Closed at");
+  await page.clock.fastForward("00:11");
+  await expect(word(page)).toBeHidden();
+});
+
+for (const address of ["/", "/your-key.html"]) {
+  test(`${address} has its buttons before the script arrives`, async ({ page, browser, baseURL }) => {
+    const early = await browser.newPage({ javaScriptEnabled: false, baseURL: baseURL! });
+    await early.goto(address);
+    await open(page, { address });
+    await live(page);
+    for (const part of [".choice", ".press"]) {
+      const words = await early.locator(part).allInnerTexts();
+      expect(words.join()).toContain("BTC");
+      expect(words).toEqual(await page.locator(part).allInnerTexts());
+    }
+    await early.close();
+  });
+
+  test(`${address} ends with its picture, without a bar below it`, async ({ page }) => {
+    await open(page, { address });
+    await live(page);
+    const rest = () =>
+      page.evaluate(() => document.documentElement.scrollHeight - Math.round(document.querySelector("main")!.getBoundingClientRect().bottom + scrollY));
+    expect(await rest()).toBe(0);
+    await expect(page.locator("main section").last().locator(".last")).toContainText("not made, checked or supported by Binance");
+  });
+}
+
 test("an order that is larger than the best offer takes the next one as well", async ({ page }) => {
   const { exchange } = await open(page);
   await live(page);

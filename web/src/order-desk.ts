@@ -5,6 +5,8 @@ import type { Side } from "./order/check.ts";
 import type { Stage } from "./stage.ts";
 
 const KEPT = "trial-strike";
+/** On a phone the result of a closed order covers the coin of the tool, so it doesn't stay for good. */
+const RESULT_STAYS_MS = 10_000;
 const NO_MARKET = "There is no live order book at the moment, so nothing can be matched. Please try it again shortly.";
 
 export const wordFor = (side: Side) => (side === "BUY" ? "Bought" : "Sold");
@@ -21,6 +23,7 @@ export class OrderDesk {
   readonly #close = find<HTMLButtonElement>("close");
   /** Stays while the tab is open, also after the page was loaded again. */
   #open: Position | null = JSON.parse(sessionStorage.getItem(KEPT) ?? "null");
+  #leaving: ReturnType<typeof setTimeout> | undefined;
 
   constructor(stage: Stage) {
     this.#stage = stage;
@@ -91,6 +94,7 @@ export class OrderDesk {
     const gain = gainNow(open, book)!;
     const price = number(match.price, this.#market.places);
     this.#say(`Closed at ${price}. That ${gain < 0 ? "cost" : "brought"} you ${number(Math.abs(gain), 3)} USDT of play money, before fees.`);
+    this.#leaving = setTimeout(() => this.#say(null), RESULT_STAYS_MS);
     this.#keep(null);
     scene?.takeCoin();
     this.#show("press");
@@ -123,6 +127,7 @@ export class OrderDesk {
   }
 
   #say(text: string | null): void {
+    clearTimeout(this.#leaving);
     find("word").hidden = text === null;
     find("word").textContent = text ?? "";
   }

@@ -48,7 +48,7 @@ export class Choice<T> {
       button.addEventListener("click", () => this.#take(item));
       return button;
     });
-    group.append(...this.#buttons);
+    group.replaceChildren(...this.#buttons);
     group.addEventListener("keydown", (event) => {
       const now = this.#buttons.indexOf(document.activeElement as HTMLButtonElement);
       const last = items.length - 1;

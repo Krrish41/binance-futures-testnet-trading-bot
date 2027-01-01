@@ -9,6 +9,8 @@
   <link rel="canonical" href="https://trial-strike.vercel.app/your-key">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/besley.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/market.webp" as="image" media="(min-aspect-ratio: 9/10)" fetchpriority="high">
+  <link rel="preload" href="/market-phone.webp" as="image" media="(max-aspect-ratio: 9/10)" fetchpriority="high">
   <link rel="stylesheet" href="/src/styles.css">
   <script type="module" src="/src/your-key.ts"></script>
 </head>
@@ -32,7 +34,7 @@
           <p>Create one on <a href="https://demo.binance.com" rel="noreferrer">demo.binance.com</a>. Your browser signs the order and sends it straight to the test exchange. Key and secret stay in this tab and are gone when you close it.</p>
           <p class="price" id="price"><span id="price-now"></span><small id="price-note"></small></p>
           <form class="own-order" id="act" tabindex="-1" autocomplete="off" novalidate>
-            <p class="warning">Never enter a key for real money on a page that somebody else made. This is such a page.</p>
+            <p class="warning">Never enter a key for real money on a stranger's page like this one.</p>
             <div class="pair">
               <label>API key
                 <input id="api-key" type="text" autocomplete="off" spellcheck="false" autocapitalize="off" data-1p-ignore data-lpignore="true">
@@ -42,8 +44,16 @@
               </label>
             </div>
             <div class="pair">
-              <div class="choice" role="radiogroup" aria-label="Market" id="markets"></div>
-              <div class="choice" role="radiogroup" aria-label="Kind of order" id="kinds"></div>
+              <div class="choice" role="radiogroup" aria-label="Market" id="markets">
+                <button type="button" role="radio" aria-checked="true" tabindex="0">BTC</button>
+                <button type="button" role="radio" aria-checked="false" tabindex="-1">ETH</button>
+                <button type="button" role="radio" aria-checked="false" tabindex="-1">SOL</button>
+              </div>
+              <div class="choice" role="radiogroup" aria-label="Kind of order" id="kinds">
+                <button type="button" role="radio" aria-checked="true" tabindex="0">Market</button>
+                <button type="button" role="radio" aria-checked="false" tabindex="-1">Limit</button>
+                <button type="button" role="radio" aria-checked="false" tabindex="-1">Stop</button>
+              </div>
             </div>
             <div class="amounts">
               <label>Amount
@@ -57,12 +67,13 @@
               </label>
             </div>
             <div class="press">
-              <button type="button" class="buy" id="buy"></button>
-              <button type="button" class="sell" id="sell"></button>
+              <button type="button" class="buy" id="buy">Buy BTC</button>
+              <button type="button" class="sell" id="sell">Sell BTC</button>
             </div>
             <p class="word" id="word" role="status" hidden></p>
           </form>
         </div>
+        <p class="last">Play money only. Trial Strike is not made, checked or supported by Binance, and nothing here is trading advice.</p>
       </div>
 
       <p class="tip" id="tip" aria-hidden="true" hidden><strong id="tip-price"></strong><span id="tip-amount"></span></p>
@@ -70,10 +81,6 @@
       <p class="side sellers"><strong>Sellers</strong> <span id="sellers"></span></p>
     </section>
   </main>
-
-  <footer>
-    <p>Play money only. Trial Strike is not made, checked or supported by Binance, and nothing here is trading advice.</p>
-  </footer>
   <noscript><p class="noscript">This page needs JavaScript to sign an order.</p></noscript>
 </body>
 </html>

@@ -97,13 +97,18 @@ button {
 
 /* ----------------------------------------------------------------- market */
 
-/* The still picture shows until the scene is ready, and stays where there is no graphics card. */
+/* The still picture shows until the scene is ready, and stays where there is no graphics card.
+   Until it has arrived, a tiny copy of it gives the colours. */
 .market {
+  --early: url("data:image/webp;base64,UklGRtoCAABXRUJQVlA4WAoAAAAgAAAALwAAFwAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDgg7AAAAFAHAJ0BKjAAGAA+qUScSaYkIyEwDVDAFQlqAMURQVH1VbPj1AYWAA8gJgAcaj316RUQaVtLqB+JRYHV/VkugerargAA/vaIi5O95cKaA7DVepqMO/8vI13jtVsPLE1V8kzgePK+5/xgI078PPxQYkvvrRDvf8NWByKZrENzsPVbABk6/92uQfTtHDRZ39wecUdHo+Af0EWAY0AWZM3+9OA1bSxZ7jrRT47qrZluA6tQnbcqnH7OdJAywHh+X52R+z/u71+qRE3pR2qGjWznzk5qDllsqI7TlMWdirFvR1NJlyr1uaY0FBJtLugA");
   position: relative;
   min-height: max(100vh, 38rem);
   min-height: max(100svh, 38rem);
   overflow: hidden;
-  background: var(--color-hall) url("/market.webp") center / cover;
+  background:
+    url("/market.webp") center / cover,
+    var(--early) center / cover,
+    var(--color-hall);
 }
 
 #scene {
@@ -570,6 +575,7 @@ pre {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   gap: 2rem clamp(2rem, 5vw, 6rem);
   align-items: center;
+  padding-bottom: var(--edge);
   background:
     radial-gradient(46rem 30rem at var(--light-x, 30%) var(--light-y, 20%), #f2faff, transparent),
     var(--lines),
@@ -638,10 +644,14 @@ pre {
   visibility: hidden;
 }
 
-footer {
-  padding: 1.75rem var(--edge);
-  color: var(--color-soft);
+.last {
   font-size: var(--size-small);
+}
+
+.terminal .last {
+  grid-column: 1 / -1;
+  margin-top: clamp(0.5rem, 4vh, 2.5rem);
+  font-weight: 500;
 }
 
 .noscript {
@@ -656,6 +666,18 @@ footer {
 
 .own .words {
   max-width: min(46rem, 47vw);
+}
+
+/* The last line stands on the ground below the metal. */
+.own .front {
+  display: flex;
+  flex-direction: column;
+  min-height: max(100svh, 38rem);
+}
+
+.own .last {
+  margin-top: auto;
+  padding-top: 0.75rem;
 }
 
 .own h1 {
@@ -702,12 +724,17 @@ footer {
   border-radius: 0.5rem;
 }
 
+.own-order input:focus-visible {
+  outline-offset: 0;
+}
+
 .own-order .choice button {
   min-height: 3rem;
 }
 
 .warning {
   color: var(--color-gold);
+  text-wrap: balance;
   font-weight: 700;
 }
 
@@ -807,7 +834,8 @@ footer {
 
 @media (max-aspect-ratio: 9/10) {
   .market {
-    background-image: url("/market-phone.webp");
+    --early: url("data:image/webp;base64,UklGRqwCAABXRUJQVlA4WAoAAAAgAAAAEwAAKwAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDggvgAAALAGAJ0BKhQALAA+sUKbSacjoiEwGq1Q4BYJaADFCtU497pTVgQrtP9pg7UPn69fshUXD/QioMkutfGt1C0AAP76YNe5b77N+0X8zrUSurZjcCKSuOPNZehX6z0zWcHaDwG1eGJGtI6TeLo1ANCMlvFdoBRTK6TPijD6JbTitDOEm3CKk0oyQR/HF/rjezPDfxm5J5gOjVA/ZUKQMW84/6CyRtDesFTJkyPc5p9TQSph3sje3NgqqXLe0bRAAAA=");
+    background-image: url("/market-phone.webp"), var(--early);
   }
 }
 
