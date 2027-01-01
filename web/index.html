@@ -5,20 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Trial Strike: a trial order at the live price</title>
   <meta name="description" content="Buy or sell with play money against the live order book of Binance's test exchange, without an account. Once a day the Python tool behind the page sends a real order there.">
-  <meta name="theme-color" content="#04301f">
+  <meta name="theme-color" content="#064a32">
   <link rel="canonical" href="https://trial-strike.vercel.app/">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/besley.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/market.webp" as="image" media="(min-aspect-ratio: 9/10)" fetchpriority="high">
-  <link rel="preload" href="/market-phone.webp" as="image" media="(max-aspect-ratio: 9/10)" fetchpriority="high">
+  <link rel="preload" href="/coin.webp" as="image" type="image/webp" fetchpriority="high">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Trial Strike: a trial order at the live price">
   <meta property="og:description" content="Buy or sell with play money against the live order book of Binance's test exchange. Once a day the Python tool behind the page sends a real order there.">
   <meta property="og:url" content="https://trial-strike.vercel.app/">
-  <meta property="og:image" content="https://trial-strike.vercel.app/preview.jpg">
+  <meta property="og:image" content="https://trial-strike.vercel.app/preview.jpg?v=2">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="The live order book as a canyon of copper and steel plates with a gold coin in it">
+  <meta property="og:image:alt" content="A gold coin with the words TRIAL STRIKE hangs over a dark green relief of the live order book">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/src/styles.css">
   <script type="module" src="/src/main.ts"></script>
@@ -27,85 +26,85 @@
   <a class="skip" href="#act">Skip to the order</a>
 
   <main>
-    <section class="market">
+    <section class="market" data-half-turns="0">
       <canvas id="scene" aria-hidden="true"></canvas>
-      <div class="front">
-        <header class="top">
-          <a class="name" href="/">Trial Strike</a>
-          <nav aria-label="Main">
-            <a class="wide" href="#second">The real order of today</a>
-            <a class="wide" href="#terminal">In the terminal</a>
-            <a href="/your-key">Use your own key</a>
-          </nav>
-        </header>
+      <header class="top">
+        <a class="name" href="/">Trial Strike</a>
+        <nav aria-label="Main">
+          <a class="wide" href="#second">The real order of today</a>
+          <a class="wide" href="#terminal">In the terminal</a>
+          <a href="/your-key">Use your own key</a>
+        </nav>
+      </header>
 
-        <div class="words">
-          <h1>Strike a trial order at the live price</h1>
-          <p>The prices come live from Binance's test exchange. The money is play money, and your order stays in this browser.</p>
-          <p class="price" id="price"><span id="price-now"></span><small id="price-note"></small></p>
-          <div class="act" id="act" tabindex="-1">
+      <div class="words">
+        <h1>Strike a trial order at the live price</h1>
+        <p class="lead">Play money, and the live prices of Binance's test exchange. Your order stays in this browser.</p>
+        <div class="act" id="act" tabindex="-1">
+          <div class="market-of">
+            <p class="figure"><strong id="price-now"></strong> <span id="price-note"></span></p>
             <div class="choice" role="radiogroup" aria-label="Market" id="markets">
               <button type="button" role="radio" aria-checked="true" tabindex="0">BTC</button>
               <button type="button" role="radio" aria-checked="false" tabindex="-1">ETH</button>
               <button type="button" role="radio" aria-checked="false" tabindex="-1">SOL</button>
             </div>
-            <div class="press" id="press">
-              <button type="button" class="buy" id="buy">Buy 0.002 BTC</button>
-              <button type="button" class="sell" id="sell">Sell 0.002 BTC</button>
-            </div>
-            <div class="receipt" id="receipt" hidden>
-              <p role="status"><strong id="filled"></strong> <span id="match"></span></p>
-              <p class="gain"><strong id="gain"></strong> <span>USDT if closed now, before fees</span></p>
-              <button type="button" class="close" id="close">Close it</button>
-            </div>
-            <p class="word" id="word" role="status" hidden></p>
           </div>
+          <div class="press" id="press">
+            <button type="button" id="buy">Buy 0.002 BTC</button>
+            <button type="button" id="sell">Sell 0.002 BTC</button>
+          </div>
+          <div class="receipt" id="receipt" hidden>
+            <p role="status"><strong id="filled"></strong> <span id="match"></span></p>
+            <p class="gain"><strong id="gain"></strong> <span>USDT if closed now</span></p>
+            <button type="button" class="close" id="close">Close it</button>
+          </div>
+          <p class="word" id="word" role="status" hidden></p>
         </div>
       </div>
 
-      <p class="tip" id="tip" aria-hidden="true" hidden><strong id="tip-price"></strong><span id="tip-amount"></span></p>
-      <p class="side buyers"><strong>Buyers</strong> <span id="buyers"></span></p>
-      <p class="side sellers"><strong>Sellers</strong> <span id="sellers"></span></p>
-
-      <aside class="tool" id="tool" aria-labelledby="tool-title" hidden>
-        <h2 id="tool-title"></h2>
-        <p>The Python tool sends one a day to the test exchange, all by itself.</p>
-        <p><strong id="tool-filled"></strong> <span id="tool-time"></span></p>
-        <p><strong id="tool-gain"></strong></p>
-      </aside>
+      <div class="coin" id="coin" aria-hidden="true"><img src="/coin.webp" alt="" width="800" height="800" draggable="false"></div>
+      <div class="ground" id="ground" aria-hidden="true">
+        <img src="/relief.webp" alt="" width="1920" height="224">
+        <span>Buyers</span>
+        <span>Sellers</span>
+      </div>
     </section>
 
-    <section class="second" id="second" tabindex="-1" aria-labelledby="second-title">
-      <p class="clock" id="clock" aria-hidden="true"></p>
-      <h2 id="second-title">What happened in that second</h2>
-      <p class="lead" id="second-lead"></p>
-      <div class="way">
-        <div class="groove" aria-hidden="true"><img class="runner" id="runner" src="/coin.webp" alt="" width="512" height="512"></div>
-        <div class="stations" role="tablist" aria-label="Steps of the order" id="stations"></div>
+    <section class="part" id="second" data-half-turns="1" tabindex="-1" aria-labelledby="second-title">
+      <h2 id="second-title">Once a day, a real order</h2>
+      <p class="lead">The Python tool behind this page sends it to the test exchange by itself. It buys on even days and sells on odd ones, whatever the market does.</p>
+      <p class="figure"><strong id="tool-number"></strong> <span id="tool-note"></span></p>
+      <p class="order"><strong id="tool-filled"></strong> <span id="tool-time"></span></p>
+    </section>
+
+    <section class="part" id="steps" data-half-turns="1" aria-labelledby="steps-title">
+      <h2 id="steps-title">Inside that second</h2>
+      <p class="figure"><strong id="clock"></strong> <span>milliseconds from the look at the clock to the filled order</span></p>
+      <div class="choice" role="tablist" aria-label="Steps of the order" id="stations">
+        <button type="button" role="tab" aria-selected="true" tabindex="0">Check</button>
+        <button type="button" role="tab" aria-selected="false" tabindex="-1">Clock</button>
+        <button type="button" role="tab" aria-selected="false" tabindex="-1">Signature</button>
+        <button type="button" role="tab" aria-selected="false" tabindex="-1">Exchange</button>
+        <button type="button" role="tab" aria-selected="false" tabindex="-1">Position</button>
       </div>
-      <div class="evidence" id="evidence" role="tabpanel" aria-labelledby="evidence-name" tabindex="0">
-        <div>
-          <h3 id="evidence-name"></h3>
-          <p class="note" id="evidence-note" aria-hidden="true"></p>
-          <p id="evidence-text"></p>
-        </div>
+      <div class="evidence" id="evidence" role="tabpanel" tabindex="0">
+        <p class="note" id="evidence-note"></p>
+        <p id="evidence-text"></p>
         <pre id="evidence-data"></pre>
       </div>
     </section>
 
-    <section class="terminal" id="terminal" tabindex="-1" aria-labelledby="terminal-title">
-      <div class="terminal-words">
-        <h2 id="terminal-title">The same order as one command</h2>
-        <p class="lead">The Python tool that sends the daily order also works in your own terminal. It checks the order against the rules of the exchange, signs it and never sends one twice. With <code>--dry-run</code> it stops before sending and needs no key.</p>
-        <div class="pair">
-          <a class="button" href="https://github.com/Krrish41/binance-futures-testnet-trading-bot">Code on GitHub</a>
-          <a class="button" href="/your-key">Use your own key</a>
-        </div>
-      </div>
+    <section class="part" id="terminal" data-half-turns="2" tabindex="-1" aria-labelledby="terminal-title">
+      <h2 id="terminal-title">The same order as one command</h2>
+      <p class="lead">The tool also works in your own terminal. With <code>--dry-run</code> it stops before sending and needs no key.</p>
       <div class="shell" id="shell">
         <div class="shell-top"><span id="output-date"></span><button type="button" id="copy">Copy</button></div>
         <pre><span aria-hidden="true">&gt; </span><span id="command"></span>
 <span id="output"></span></pre>
+      </div>
+      <div class="pair">
+        <a class="button" href="https://github.com/Krrish41/binance-futures-testnet-trading-bot">Code on GitHub</a>
+        <a class="button" href="/your-key">Use your own key</a>
       </div>
       <p class="last">Play money only. Trial Strike is not made, checked or supported by Binance, and nothing here is trading advice.</p>
     </section>

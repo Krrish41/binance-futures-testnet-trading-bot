@@ -1,9 +1,9 @@
-/** The three markets of the page, how an order is matched there, and how an order book becomes a plate of metal. */
-import type { Book, MarketTrade } from "./exchange/feed.ts";
+/** The three markets of the page, how an order is matched there, and how an order book becomes a relief. */
+import type { Book } from "./exchange/feed.ts";
 import type { Side } from "./order/check.ts";
-import { type Moment, STEPS } from "./scene/plates.ts";
 
-export { STEPS };
+/** So many steps of the price the relief shows on each side of the middle. */
+export const STEPS = 100;
 
 export interface Market {
   symbol: string;
@@ -48,8 +48,8 @@ export function gainNow({ side, quantity, price }: Filled, book: Book): number |
   return match && (match.price - price) * quantity * (side === "BUY" ? 1 : -1);
 }
 
-/** Adds up what lies in the book from the gap outwards. */
-export function momentOf(book: Book, step: number): Moment | null {
+/** Adds up what lies in the book from the gap outwards: first the buyers step by step, then the sellers. */
+export function depthOf(book: Book, step: number): Float32Array | null {
   if (!book.isWhole) return null;
   const { bid, ask } = book;
   const middle = (bid + ask) / 2;
@@ -61,8 +61,5 @@ export function momentOf(book: Book, step: number): Moment | null {
     }
     for (let i = first + 1; i < first + STEPS; i += 1) amounts[i]! += amounts[i - 1]!;
   }
-  return { amounts, middle: middle / step, gap: (ask - bid) / 2 / step };
+  return amounts;
 }
-
-/** 0 for trades of about ten USDT, 1 for a hundred thousand. */
-export const sizeOf = ({ price, quantity }: MarketTrade) => Math.min(1, Math.max(0, Math.log10((price * quantity) / 10) / 4));

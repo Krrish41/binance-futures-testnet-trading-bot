@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Sharpness, type Swing, covered, swing } from "../src/scene/motion.ts";
+import { Sharpness, type Swing, covered, swing, turnAt } from "../src/scene/motion.ts";
 
 const RATES = [30, 60, 144, 360];
 
@@ -12,7 +12,7 @@ test("the coin turns the same at 30, 60, 144 and 360 pictures a second", () => {
   };
   for (const rate of RATES) {
     assert.ok(Math.abs(after(rate, 0.5) - after(360, 0.5)) < 1e-9, `${rate} pictures a second`);
-    assert.ok(Math.abs(after(rate, 3) - Math.PI) < 1e-6, `comes to rest at ${rate} pictures a second`);
+    assert.ok(Math.abs(after(rate, 6) - Math.PI) < 1e-6, `comes to rest at ${rate} pictures a second`);
   }
 });
 
@@ -26,6 +26,16 @@ test("the spring is a spring: its speed is the change of its place", () => {
   }
   const still = swing(start, 2, 0);
   assert.ok(Math.abs(still.place - start.place) < 1e-12 && Math.abs(still.speed - start.speed) < 1e-12);
+});
+
+test("the coin shows one side at the beginning of each part, and turns only between two parts", () => {
+  const stops = [{ at: 0, halfTurns: 0 }, { at: 900, halfTurns: 1 }, { at: 1900, halfTurns: 1 }, { at: 2800, halfTurns: 2 }];
+  const turns = (...places: number[]) => places.map((place) => turnAt(place, stops) / Math.PI);
+  assert.deepEqual(turns(0, 100, 450, 850, 900, 1400, 1900, 2750, 2800, 3500), [0, 0, 0.5, 1, 1, 1, 1, 2, 2, 2]);
+  // Safari scrolls a little over the end of the page.
+  assert.deepEqual(turns(-80), [0]);
+  assert.equal(turnAt(300, [{ at: 0, halfTurns: 0 }]), 0);
+  for (let place = 1; place < 3000; place += 1) assert.ok(turnAt(place, stops) >= turnAt(place - 1, stops));
 });
 
 test("everything else that moves covers the same way in the same time", () => {

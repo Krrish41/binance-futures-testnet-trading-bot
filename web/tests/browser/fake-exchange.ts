@@ -50,7 +50,6 @@ export class FakeExchange {
     const forSymbol = (answer: (symbol: string) => object) => (route: Route) =>
       reachable ? route.fulfill({ json: answer(new URL(route.request().url()).searchParams.get("symbol")!), headers: OPEN }) : route.abort();
     await page.route("**/fapi/v1/depth?*", forSymbol((symbol) => ({ lastUpdateId: exchange.#last, ...bookAround(...exchange.quotes[symbol]!) })));
-    await page.route("**/fapi/v1/aggTrades?*", forSymbol(() => []));
     await page.routeWebSocket(/fstream\.binancefuture\.com/, (socket) => {
       if (!reachable) {
         void socket.close();

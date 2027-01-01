@@ -103,7 +103,7 @@ class FakeExchange:
             return 200, {"serverTime": self.now()}
         if path == "/fapi/v1/exchangeInfo":
             return 200, {"symbols": [BTCUSDT, *OTHERS, {**BTCUSDT, "symbol": "OLDUSDT", "status": "SETTLING"}]}
-        if path in ("/fapi/v1/depth", "/fapi/v1/aggTrades"):
+        if path == "/fapi/v1/depth":
             return 200, {"lastUpdateId": 1, "bids": [], "asks": []} if path.endswith("depth") else []
 
         signed, _, signature = text.rpartition("&signature=")

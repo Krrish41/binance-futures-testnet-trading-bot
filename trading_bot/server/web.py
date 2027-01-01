@@ -65,10 +65,7 @@ def create_app(*, api_key: str = "", api_secret: str = "", cron_secret: str = ""
 
     def read_market(symbol: str) -> dict[str, Any]:
         try:
-            return {
-                "depth": public.read("/fapi/v1/depth", {"symbol": symbol, "limit": "500"}),
-                "trades": public.read("/fapi/v1/aggTrades", {"symbol": symbol, "limit": "100"}),
-            }
+            return {"depth": public.read("/fapi/v1/depth", {"symbol": symbol, "limit": "500"})}
         except TradingBotError as exc:
             raise Refused(502, "The test exchange doesn't answer at the moment.") from exc
 

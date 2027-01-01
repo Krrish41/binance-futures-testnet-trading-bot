@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { Book } from "../src/exchange/feed.ts";
-import { MARKETS, STEPS, gainNow, matchOrder, momentOf, sizeOf } from "../src/market.ts";
-import { Plates } from "../src/scene/plates.ts";
+import { MARKETS, STEPS, depthOf, gainNow, matchOrder } from "../src/market.ts";
+import { profileOf } from "../src/scene/ground.ts";
 import recorded from "../src/recorded-commands.json" with { type: "json" };
 
 const book = new Book();
@@ -12,22 +12,25 @@ book.take(
   [["101", "3"], ["103", "5"]],
 );
 
-test("a plate shows what lies in the book up to each step away from the middle", () => {
-  const { amounts, middle, gap } = momentOf(book, 0.5)!;
-
-  assert.deepEqual([middle, gap], [200, 2]);
-  const buyers = (step: number) => amounts[step];
-  const sellers = (step: number) => amounts[STEPS + step];
+test("the relief shows what lies in the book up to each step away from the middle", () => {
+  const depth = depthOf(book, 0.5)!;
+  const buyers = (step: number) => depth[step];
+  const sellers = (step: number) => depth[STEPS + step];
   assert.deepEqual([buyers(1), buyers(2), buyers(3), buyers(19), buyers(20), buyers(STEPS - 1)], [0, 1, 3, 3, 7, 7]);
   assert.deepEqual([sellers(1), sellers(2), sellers(5), sellers(6), sellers(STEPS - 1)], [0, 3, 3, 8, 8]);
 });
 
-test("the scene knows where a plate is too low to carry a price", () => {
-  const plates = new Plates({});
-  plates.strike(momentOf(book, 0.5)!, 0);
-  assert.deepEqual(plates.lowSteps(10, 8), [3, 2]);
-  assert.deepEqual(plates.lowSteps(20, 8), [20, 6]);
-  assert.deepEqual(plates.lowSteps(25, 8), [STEPS, STEPS]);
+test("the relief falls softly from both sides to the price, and stays between 0 and 1", () => {
+  const profile = profileOf(depthOf(book, 0.5)!);
+  assert.equal(profile.length, STEPS * 2);
+  assert.ok(Math.abs(profile[0]! - 7 / 8) < 1e-6 && Math.abs(profile.at(-1)! - 1) < 1e-6);
+  for (let column = 1; column < profile.length; column += 1) {
+    const rise = profile[column]! - profile[column - 1]!;
+    assert.ok(Math.abs(rise) < 0.08, `no step is left at ${column}`);
+    if (column < STEPS - 20) assert.ok(rise < 1e-6, `the buyers fall to the price at ${column}`);
+    if (column > STEPS + 20) assert.ok(rise > -1e-6, `the sellers rise from the price at ${column}`);
+  }
+  assert.ok(Math.min(...profile) >= 0 && Math.max(...profile) <= 1 + 1e-6);
 });
 
 test("an amount of zero takes a price out of the book", () => {
@@ -37,13 +40,13 @@ test("an amount of zero takes a price out of the book", () => {
 
   assert.deepEqual([changed.bid, changed.ask], [98, 101]);
   changed.take([["98", "0"]], []);
-  assert.equal(momentOf(changed, 1), null);
+  assert.equal(depthOf(changed, 1), null);
 });
 
 test("a book whose sides cross each other is not shown", () => {
   const crossed = new Book();
   crossed.take([["102", "1"]], [["101", "1"]]);
-  assert.equal(momentOf(crossed, 1), null);
+  assert.equal(depthOf(crossed, 1), null);
 });
 
 test("an order takes the best offers of the other side until it is filled", () => {
@@ -66,11 +69,6 @@ test("a position is worth what closing it would bring", () => {
   assert.equal(gainNow({ side: "BUY", quantity: 1, price: 101 }, book), -2);
   assert.equal(gainNow({ side: "SELL", quantity: 2, price: 103 }, book), 4);
   assert.equal(gainNow({ side: "BUY", quantity: 100, price: 101 }, book), null);
-});
-
-test("the drop of a trade grows with its worth, between 0 and 1", () => {
-  const worth = (price: number, quantity: number) => sizeOf({ price, quantity, time: 0, isBuy: true });
-  assert.deepEqual([worth(1, 1), worth(100, 10), worth(100, 1000), worth(1e6, 1e6)], [0, 0.5, 1, 1]);
 });
 
 test("the server knows the same markets as the page", () => {

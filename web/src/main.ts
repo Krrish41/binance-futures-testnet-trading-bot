@@ -13,7 +13,6 @@ const tool = new ToolDesk(stage);
 
 stage.onMarket = () => {
   desk.nameButtons();
-  tool.showCoin();
   tool.showGain();
   terminal.show(stage.market.symbol, "BUY");
 };
@@ -26,7 +25,7 @@ stage.onPrice = () => {
   tool.showGain();
 };
 desk.onOrder = (side) => terminal.show(stage.market.symbol, side);
-tool.onOrder = (order, hasCoin) => second.show(order, hasCoin);
+tool.onOrder = (order) => second.show(order);
 tool.onGain = (gain) => second.showGain(gain);
 
 terminal.show(stage.market.symbol, "BUY");
@@ -34,14 +33,6 @@ second.start();
 desk.start();
 stage.start();
 tool.start();
-
-for (const metal of document.querySelectorAll<HTMLElement>(".second, .terminal")) {
-  metal.addEventListener("pointermove", ({ clientX, clientY }) => {
-    const { left, top } = metal.getBoundingClientRect();
-    metal.style.setProperty("--light-x", `${clientX - left}px`);
-    metal.style.setProperty("--light-y", `${clientY - top}px`);
-  });
-}
 
 // A link to a part of the page takes the keyboard along.
 for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')) {

@@ -74,10 +74,10 @@ async function send(side: Side): Promise<void> {
     checkRules(order, await rulesOf(market.symbol));
     const amount = format(order.quantity);
     const limit = order.price ? number(Number(format(order.price)), market.places) : "AT MARKET";
-    scene?.throwCoin({ verb: side, quantity: amount, unit: market.name, price: limit });
+    scene?.strike({ verb: side, quantity: amount, unit: market.name, price: limit });
     const { answer } = await placeOnTestnet(toPayload(order, newClientOrderId()), key);
     if (!answer.result) {
-      scene?.takeCoin();
+      scene?.strike(null);
       const isUnknown = UNKNOWN_KEY.includes(answer.error!.code);
       say(isUnknown ? "The test exchange doesn't accept this key or its secret." : `The test exchange refused the order: ${answer.error!.msg}`);
       return;
@@ -88,14 +88,13 @@ async function send(side: Side): Promise<void> {
       const verb = side === "BUY" ? "Bought" : "Sold";
       const at = avgPrice ? number(Number(avgPrice), market.places) : "a price that the exchange didn't name";
       say(`${verb} ${filled} ${market.name} at ${at}, order ${orderId}. ${side === "BUY" ? "Sell" : "Buy"} the same amount to close the position.`);
-      if (avgPrice) scene?.landCoin({ verb: verb.toUpperCase(), quantity: String(filled), unit: market.name, price: at }, Number(avgPrice) / market.step);
-      else scene?.takeCoin();
+      scene?.strike(avgPrice ? { verb: verb.toUpperCase(), quantity: String(filled), unit: market.name, price: at } : null);
     } else {
-      scene?.takeCoin();
+      scene?.strike(null);
       say(`Accepted as order ${orderId ?? algoId}. It waits on the test exchange until the price reaches ${kind === "STOP" ? number(Number(format(order.stopPrice!)), market.places) : limit}.`);
     }
   } catch (error) {
-    scene?.takeCoin();
+    scene?.strike(null);
     if (error instanceof OrderError || error instanceof NoConnection || error instanceof OutcomeUnknown) {
       say(error.message.charAt(0).toUpperCase() + error.message.slice(1));
     } else {

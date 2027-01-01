@@ -7,7 +7,9 @@ const sell = (page: Page) => page.getByRole("button", { name: /^Sell / });
 const close = (page: Page) => page.getByRole("button", { name: "Close it" });
 const receipt = (page: Page) => page.locator("#receipt");
 const word = (page: Page) => page.locator("#word");
-const tool = (page: Page) => page.locator("#tool");
+const tool = (page: Page) => page.locator("#second");
+const note = (page: Page) => page.locator("#evidence-note");
+const step = (page: Page, name: string) => page.getByRole("tab", { name });
 const live = (page: Page) => expect(page.locator("#price-note")).toContainText("live");
 const noMarket = "There is no live order book at the moment, so nothing can be matched. Please try it again shortly.";
 
@@ -114,14 +116,16 @@ test("an open position is still there after the page was loaded again", async ({
 
 test("the real order of the tool stands there with its time and what it is worth now", async ({ page }) => {
   await open(page);
-  await expect(tool(page)).toContainText("The last real order of the tool");
   await expect(tool(page)).toContainText("Sold 0.002 BTC at 49,436.7");
   await expect(tool(page)).toContainText("1 January 2027, 09:21 UTC");
-  await expect(page.locator("#tool-gain")).toHaveText("\u221223.587 USDT now");
-  await expect(page.getByRole("tab", { name: "Position" })).toContainText("\u221223.587 USDT");
+  await expect(page.locator("#tool-number")).toHaveText("\u221223.587");
+  await expect(page.locator("#tool-note")).toHaveText("USDT of play money if it were closed now, before fees");
+  await step(page, "Position").click();
+  await expect(note(page)).toHaveText("\u221223.587 USDT now");
+  // The page has the order book of one market at a time. For another one it can only say what the order cost.
   await page.getByRole("radio", { name: "ETH" }).click();
-  await expect(page.locator("#tool-gain")).toBeEmpty();
-  await expect(page.getByRole("tab", { name: "Position" })).toContainText("open");
+  await expect(page.locator("#tool-number")).toHaveText("49,436.7");
+  await expect(page.locator("#tool-note")).toHaveText("USDT for one BTC, the price it got");
 });
 
 test("the order of the next day replaces the old one while the page is open", async ({ page }) => {
@@ -139,15 +143,14 @@ test("the five steps show what was really sent", async ({ page }) => {
   await open(page);
   const steps = page.getByRole("tablist", { name: "Steps of the order" });
   const data = page.locator("#evidence-data");
-  await expect(page.locator("#clock")).toHaveText("264 ms");
-  await expect(page.locator("#second-lead")).toContainText("went out on 1 January 2027 and was filled 264 ms after");
+  await expect(page.locator("#clock")).toHaveText("264");
 
   await steps.getByRole("tab", { name: "Check" }).click();
   await expect(data).toContainText('"quantity": "0.002"');
   await page.keyboard.press("ArrowRight");
   await expect(steps.getByRole("tab", { name: "Clock" })).toBeFocused();
   await expect(data).toContainText('"serverTime": 1798795269688');
-  await expect(steps.getByRole("tab", { name: "Clock" })).toContainText("09:21:09.688");
+  await expect(note(page)).toHaveText("09:21:09.688 UTC");
   await page.keyboard.press("ArrowRight");
   await expect(data).toContainText(/&timestamp=1798795269688\s+&signature=[0-9a-f]{12}\u2026/);
   await page.keyboard.press("ArrowRight");
@@ -161,10 +164,11 @@ test("the five steps show what was really sent", async ({ page }) => {
 test("without the server the steps show a real order of an earlier day", async ({ page }) => {
   await open(page, { hasOrder: false });
   await live(page);
-  await expect(tool(page)).toBeHidden();
-  await expect(page.locator("#clock")).toHaveText(/^\d+ ms$/);
-  await expect(page.locator("#second-lead")).toContainText(/This one went out on \d+ \w+ \d{4}/);
-  await expect(page.getByRole("tab", { name: "Position" })).toContainText("closed");
+  await expect(tool(page)).toContainText(/\d+ \w+ \d{4}, \d\d:\d\d UTC/);
+  await expect(page.locator("#tool-note")).toContainText("the price it got");
+  await expect(page.locator("#clock")).toHaveText(/^\d+$/);
+  await step(page, "Position").click();
+  await expect(note(page)).toHaveText("Closed");
 });
 
 test("another market brings its own price, amount and command", async ({ page }) => {
@@ -188,7 +192,7 @@ test("a browser that can't reach the exchange gets the market from the server", 
   await buy(page).click();
   await expect(word(page)).toHaveText(noMarket);
   await expect(receipt(page)).toBeHidden();
-  server.market = { depth: bookAround(59000.1, 59000.3), trades: [] };
+  server.market = { depth: bookAround(59000.1, 59000.3) };
   await expect(page.locator("#price-now")).toHaveText("59,000.2", { timeout: 20_000 });
   await live(page);
   await buy(page).click();
@@ -238,7 +242,7 @@ for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [844, 390], 
         const hit = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
         const pairs = (items: ReturnType<typeof boxes>, others = items) =>
           items.flatMap((one) => others.filter((other) => one !== other && hit(one.box, other.box)).map((other) => [one.name, other.name]));
-        return [...pairs(boxes(".stations strong")), ...pairs(boxes(".tool > *"), boxes("nav a, h1, .words > p, .act > *"))];
+        return [...pairs(boxes("#stations button")), ...pairs(boxes("h1, .lead, .figure, .press, .receipt, #markets"))];
       });
       expect(overlaps).toEqual([]);
     };
@@ -254,6 +258,45 @@ for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [844, 390], 
   });
 }
 
+for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [1000, 700], [1366, 768], [1920, 935], [2560, 1300]] as const) {
+  test(`at ${width} x ${height} the coin hangs free along the whole page`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await live(page);
+    /** What comes closer than eight pixels to the coin or lies on the relief. */
+    const touched = () =>
+      page.evaluate(() => {
+        const place = document.getElementById("coin")!.getBoundingClientRect();
+        const [x, y, radius] = [(place.left + place.right) / 2, (place.top + place.bottom) / 2, (Math.min(place.width, place.height) * 0.9) / 2];
+        const ground = document.getElementById("ground")!.getBoundingClientRect();
+        const isGround = ground.height > 0 && Number(getComputedStyle(document.documentElement).getPropertyValue("--ground")) > 0;
+        const words = [...document.querySelectorAll<HTMLElement>("h1, h2, p, pre, nav a, .name, button, .button, .evidence, .shell")]
+          .filter((item) => item.offsetParent !== null && !item.matches(".skip"))
+          .map((item) => ({ name: item.id || item.textContent.trim().slice(0, 30), box: item.getBoundingClientRect() }));
+        const near = words.filter(({ box }) => {
+          const away = Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom));
+          const isOnGround = isGround && box.bottom > ground.top && box.top < Math.min(innerHeight, ground.bottom);
+          return box.width > 0 && (away < radius + 8 || isOnGround);
+        });
+        return [...near.map(({ name }) => name), ...(isGround && y + radius > ground.top ? ["the relief"] : [])];
+      });
+    const end = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    for (let top = 0; top <= end; top += 60) {
+      await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), top);
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      expect(await touched(), `${top} pixels down`).toEqual([]);
+    }
+    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    await buy(page).click();
+    await expect.poll(touched).toEqual([]);
+    const title = (await page.locator("h1").boundingBox())!;
+    await close(page).click();
+    await expect(word(page)).toContainText("Closed at");
+    await expect.poll(touched).toEqual([]);
+    expect(await page.locator("h1").boundingBox()).toEqual(title);
+  });
+}
+
 test("buttons that stand beside each other look alike", async ({ page }) => {
   await open(page);
   await live(page);
@@ -261,11 +304,11 @@ test("buttons that stand beside each other look alike", async ({ page }) => {
     [...document.querySelectorAll(".press, .pair, .choice")].map((row) =>
       [...row.querySelectorAll<HTMLElement>("button, .button")].map((button) => {
         const { height, width, borderRadius, fontWeight, fontSize } = getComputedStyle(button);
-        return [height, width, borderRadius, fontWeight, fontSize].join(" ");
+        return [height, Math.round(parseFloat(width)), borderRadius, fontWeight, fontSize].join(" ");
       }),
     ),
   );
-  expect(pairs).toHaveLength(3);
+  expect(pairs).toHaveLength(4);
   for (const looks of pairs) expect(new Set(looks).size).toBe(1);
 });
 
@@ -281,34 +324,39 @@ test("with reduced motion an order works the same", async ({ page }) => {
   await expect(word(page)).toContainText("Closed at");
 });
 
-test("the step under the pointer names its price and amount", async ({ page }) => {
+test("the coin hangs still until somebody scrolls, pulls at it or sends an order", async ({ page }) => {
   await withScene(page);
   await open(page);
   await expect(page.locator("#scene")).toHaveAttribute("data-state", "live", { timeout: 30_000 });
   await live(page);
-  const tip = page.locator("#tip");
-  await page.mouse.move(150, 690);
-  await expect(tip).toContainText(/BTC wanted down to here/, { timeout: 20_000 });
-  await page.mouse.move(1200, 690);
-  await expect(tip).toContainText(/BTC offered up to here/, { timeout: 20_000 });
-  await page.mouse.move(640, 30);
-  await expect(tip).toBeHidden({ timeout: 20_000 });
-});
-
-test("both coins and the price scale stand in the scene without a fault", async ({ page }) => {
-  await withScene(page);
-  await open(page);
-  await expect(page.locator("#scene")).toHaveAttribute("data-state", "live", { timeout: 30_000 });
-  await expect(tool(page)).toContainText("The coin at the back is a real order");
-  await expect(page.locator("#second-lead")).toContainText("This one is the coin at the back of the market.");
-  await live(page);
-  await buy(page).click();
-  await expect(receipt(page)).toBeVisible();
+  const coin = page.locator("#coin");
+  const picture = () => coin.screenshot();
   await page.waitForTimeout(1500);
+  const first = await picture();
+  await page.waitForTimeout(1000);
+  expect((await picture()).equals(first)).toBe(true);
+
+  const { x, y, width, height } = (await coin.boundingBox())!;
+  await page.mouse.move(x + width / 2, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width / 2 + 60, y + height / 2, { steps: 6 });
+  await page.waitForTimeout(300);
+  expect((await picture()).equals(first)).toBe(false);
+  await page.mouse.up();
+  await expect.poll(async () => (await picture()).equals(first), { timeout: 20_000 }).toBe(true);
+
+  await page.evaluate(() => scrollTo({ top: document.getElementById("second")!.offsetTop, behavior: "instant" }));
+  await page.waitForTimeout(3000);
+  expect((await picture()).equals(first)).toBe(false);
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await expect.poll(async () => (await picture()).equals(first), { timeout: 20_000 }).toBe(true);
+
+  await buy(page).click();
+  await page.waitForTimeout(3000);
+  expect((await picture()).equals(first)).toBe(false);
   await close(page).click();
-  await expect(word(page)).toContainText("Closed at");
-  await page.getByRole("radio", { name: "ETH" }).click();
-  await expect(tool(page)).toContainText("The last real order of the tool");
+  await page.mouse.move(0, 0);
+  await expect.poll(async () => (await picture()).equals(first), { timeout: 20_000 }).toBe(true);
 });
 
 test("without a graphics card the still picture stays, and orders work", async ({ page }) => {
@@ -321,6 +369,10 @@ test("without a graphics card the still picture stays, and orders work", async (
   await open(page);
   await live(page);
   await expect(page.locator("#scene")).not.toHaveAttribute("data-state");
+  for (const still of ["#coin img", "#ground img"]) {
+    await expect(page.locator(still)).toBeVisible();
+    expect(await page.locator(still).evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  }
   await buy(page).click();
   await expect(receipt(page)).toContainText("Bought 0.002 BTC");
 });

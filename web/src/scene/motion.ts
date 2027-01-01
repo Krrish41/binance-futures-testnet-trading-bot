@@ -3,8 +3,8 @@
 /** The share of the way to a goal that is covered in this time. */
 export const covered = (seconds: number, speed: number) => 1 - Math.exp(-seconds * speed);
 
-const STIFFNESS = 8.5;
-const DAMPING = 0.86;
+const STIFFNESS = 4.6;
+const DAMPING = 0.96;
 const DECAY = STIFFNESS * DAMPING;
 const WAVE = STIFFNESS * Math.sqrt(1 - DAMPING * DAMPING);
 
@@ -23,6 +23,22 @@ export function swing({ place, speed }: Swing, goal: number, seconds: number): S
     place: goal + fading * (away * cos + (speed + DECAY * away) * sin),
     speed: fading * (speed * cos - (DECAY * speed + STIFFNESS * STIFFNESS * away) * sin),
   };
+}
+
+/** One side of the coin belongs to each part of the page: 0 and 2 are the front, 1 is the back. */
+export interface Stop {
+  /** Where the part begins, in CSS pixels from the top of the page. */
+  at: number;
+  halfTurns: number;
+}
+
+/** How far the coin is turned at this place of the page, in radians. It turns between two parts and rests where one begins. */
+export function turnAt(scrolled: number, stops: readonly Stop[]): number {
+  const after = stops.findIndex(({ at }) => at > scrolled);
+  const to = stops.at(after)!;
+  const from = after > 0 ? stops[after - 1]! : to;
+  const way = to === from ? 0 : Math.min(1, Math.max(0, ((scrolled - from.at) / (to.at - from.at) - 0.15) / 0.7));
+  return (from.halfTurns + (to.halfTurns - from.halfTurns) * way * way * (3 - 2 * way)) * Math.PI;
 }
 
 const WINDOW_MS = 2000;

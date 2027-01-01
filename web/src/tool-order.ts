@@ -24,66 +24,70 @@ export interface ToolOrder {
 export const RECORDED = { ...recorded.last, isOpen: false } as ToolOrder;
 
 export class ToolDesk {
-  onOrder: (order: ToolOrder, hasCoin: boolean) => void = () => {};
+  onOrder: (order: ToolOrder) => void = () => {};
   /** In USDT, or null if the position is closed or another market is shown. */
   onGain: (gain: number | null) => void = () => {};
   readonly #stage: Stage;
-  #last: ToolOrder | null = null;
+  #last = RECORDED;
 
   constructor(stage: Stage) {
     this.#stage = stage;
   }
 
   start(): void {
+    this.#show();
     void this.#load();
     setInterval(() => void this.#load(), NEW_EVERY_MS);
   }
 
+  /** The one number of the order: what it would bring now, and the price it got if nobody can say that. */
   showGain(): void {
-    if (!this.#last?.isOpen) return;
-    const { order } = this.#last;
+    const { order, isOpen } = this.#last;
     const { book, market } = this.#stage;
     const filled = { side: order.side, price: Number(order.price), quantity: Number(order.quantity) };
-    const gain = book && market.symbol === order.symbol ? gainNow(filled, book) : null;
-    find("tool-gain").textContent = gain === null ? "" : `${signed(gain)} USDT now`;
-    showWay(find("tool-gain"), gain);
+    const gain = isOpen && book && market.symbol === order.symbol ? gainNow(filled, book) : null;
+    find("tool-number").textContent = gain === null ? this.#price : signed(gain);
+    find("tool-note").textContent =
+      gain === null ? `USDT for one ${this.#market.name}, the price it got` : "USDT of play money if it were closed now, before fees";
+    showWay(find("tool-number"), gain);
     this.onGain(gain);
   }
 
-  /** Its price belongs to the scale of one market, so the coin is there only while that one is shown. */
+  /** It stands on the back of the coin. */
   showCoin(): void {
-    if (!this.#last) return;
-    const { order } = this.#last;
-    const { market, scene } = this.#stage;
-    const isItsMarket = order.symbol === market.symbol;
-    const price = number(Number(order.price), market.places);
-    scene?.standCoin(
-      isItsMarket
-        ? { verb: wordFor(order.side).toUpperCase(), quantity: String(Number(order.quantity)), unit: market.name, price }
-        : null,
-      Number(order.price) / market.step,
-    );
-    const hasCoin = isItsMarket && !!scene?.hasRoomForStanding;
-    find("tool-title").textContent = hasCoin
-      ? "The\u00a0coin\u00a0at\u00a0the\u00a0back is\u00a0a\u00a0real\u00a0order"
-      : "The last real order of the tool";
-    this.onOrder(this.#last, hasCoin);
+    const { side, quantity } = this.#last.order;
+    this.#stage.scene?.strikeBack({
+      verb: wordFor(side).toUpperCase(),
+      quantity: String(Number(quantity)),
+      unit: this.#market.name,
+      price: this.#price,
+    });
+  }
+
+  get #market() {
+    return MARKETS.find(({ symbol }) => symbol === this.#last.order.symbol)!;
+  }
+
+  get #price(): string {
+    return number(Number(this.#last.order.price), this.#market.places);
+  }
+
+  #show(): void {
+    const { side, quantity, time } = this.#last.order;
+    find("tool-filled").textContent = `${wordFor(side)} ${Number(quantity)} ${this.#market.name} at ${this.#price}`;
+    find("tool-time").textContent = `${day(time)}, ${clock(time)} UTC`;
+    this.showCoin();
+    this.onOrder(this.#last);
+    this.showGain();
   }
 
   async #load(): Promise<void> {
-    if (document.hidden && this.#last) return;
+    if (document.hidden && this.#last !== RECORDED) return;
     const answer: { last: ToolOrder | null } | null = await fetch("/api/position", { signal: AbortSignal.timeout(20_000) })
       .then((response) => (response.ok ? response.json() : null))
       .catch(() => null);
-    if (!answer?.last || answer.last.order.orderId === this.#last?.order.orderId) return;
+    if (!answer?.last) return;
     this.#last = answer.last;
-    const { order, isOpen } = answer.last;
-    const { name, places } = MARKETS.find(({ symbol }) => symbol === order.symbol)!;
-    find("tool-filled").textContent = `${wordFor(order.side)} ${Number(order.quantity)} ${name} at ${number(Number(order.price), places)}`;
-    find("tool-time").textContent = `${day(order.time)}, ${clock(order.time)} UTC`;
-    find("tool-gain").textContent = isOpen ? "" : "Closed";
-    find("tool").hidden = false;
-    this.showCoin();
-    this.showGain();
+    this.#show();
   }
 }

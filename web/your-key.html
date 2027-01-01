@@ -5,20 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Trial Strike with your own key</title>
   <meta name="description" content="Send market, limit and stop orders to Binance's test exchange with your own key. Your browser signs them, and the key stays in the tab.">
-  <meta name="theme-color" content="#021a11">
+  <meta name="theme-color" content="#064a32">
   <link rel="canonical" href="https://trial-strike.vercel.app/your-key">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/besley.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="/market.webp" as="image" media="(min-aspect-ratio: 9/10)" fetchpriority="high">
-  <link rel="preload" href="/market-phone.webp" as="image" media="(max-aspect-ratio: 9/10)" fetchpriority="high">
+  <link rel="preload" href="/coin.webp" as="image" type="image/webp" fetchpriority="high">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Trial Strike with your own key">
   <meta property="og:description" content="Send market, limit and stop orders to Binance's test exchange with your own key. Your browser signs them, and the key stays in the tab.">
   <meta property="og:url" content="https://trial-strike.vercel.app/your-key">
-  <meta property="og:image" content="https://trial-strike.vercel.app/preview.jpg">
+  <meta property="og:image" content="https://trial-strike.vercel.app/preview.jpg?v=2">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="The live order book as a canyon of copper and steel plates with a gold coin in it">
+  <meta property="og:image:alt" content="A gold coin with the words TRIAL STRIKE hangs over a dark green relief of the live order book">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/src/styles.css">
   <script type="module" src="/src/your-key.ts"></script>
@@ -27,9 +26,8 @@
   <a class="skip" href="#act">Skip to the order</a>
 
   <main>
-    <section class="market own">
-      <canvas id="scene" aria-hidden="true"></canvas>
-      <div class="front">
+    <section class="market own" data-half-turns="0">
+        <canvas id="scene" aria-hidden="true"></canvas>
         <header class="top">
           <a class="name" href="/">Trial Strike</a>
           <nav aria-label="Main">
@@ -40,8 +38,8 @@
 
         <div class="words">
           <h1>Use your own key</h1>
-          <p>Create one on <a href="https://demo.binance.com" rel="noreferrer">demo.binance.com</a>. Your browser signs the order and sends it straight to the test exchange. Key and secret stay in this tab and are gone when you close it.</p>
-          <p class="price" id="price"><span id="price-now"></span><small id="price-note"></small></p>
+          <p class="lead">Create one on <a href="https://demo.binance.com" rel="noreferrer">demo.binance.com</a>. Your browser signs the order and sends it straight to the test exchange. Key and secret stay in this tab and are gone when you close it.</p>
+          <p class="figure"><strong id="price-now"></strong> <span id="price-note"></span></p>
           <form class="own-order" id="act" tabindex="-1" autocomplete="off" novalidate>
             <p class="warning">Never enter a key for real money on a stranger's page like this one.</p>
             <div class="pair">
@@ -76,18 +74,14 @@
               </label>
             </div>
             <div class="press">
-              <button type="button" class="buy" id="buy">Buy BTC</button>
-              <button type="button" class="sell" id="sell">Sell BTC</button>
+              <button type="button" id="buy">Buy BTC</button>
+              <button type="button" id="sell">Sell BTC</button>
             </div>
             <p class="word" id="word" role="status" hidden></p>
           </form>
         </div>
+        <div class="coin" id="coin" aria-hidden="true"><img src="/coin.webp" alt="" width="800" height="800" draggable="false"></div>
         <p class="last">Play money only. Trial Strike is not made, checked or supported by Binance, and nothing here is trading advice.</p>
-      </div>
-
-      <p class="tip" id="tip" aria-hidden="true" hidden><strong id="tip-price"></strong><span id="tip-amount"></span></p>
-      <p class="side buyers"><strong>Buyers</strong> <span id="buyers"></span></p>
-      <p class="side sellers"><strong>Sellers</strong> <span id="sellers"></span></p>
     </section>
   </main>
   <noscript><p class="noscript">This page needs JavaScript to sign an order.</p></noscript>

@@ -193,7 +193,7 @@ def test_a_dead_exchange_is_told(exchange, server):
 
 def test_the_market_is_passed_on(server):
     status, answer = server.ask("/api/market?symbol=SOLUSDT")
-    assert (status, set(answer)) == (200, {"depth", "trades"})
+    assert (status, set(answer)) == (200, {"depth"})
 
 
 @pytest.mark.parametrize("address, method", [

@@ -1,4 +1,4 @@
-/** The live market of the test exchange: the order book and the trades of one contract. No key is needed for that. */
+/** The live market of the test exchange: the order book of one contract. No key is needed for that. */
 
 export const REST = "https://testnet.binancefuture.com";
 export const STREAMS = "wss://fstream.binancefuture.com";
@@ -8,15 +8,6 @@ const LONGEST_PAUSE_MS = 30_000;
 /** So long the exchange has time to answer itself. After that the server of the page is asked as well. */
 const PATIENCE_MS = 2000;
 const RELAY_MS = 1000;
-
-export interface MarketTrade {
-  price: number;
-  quantity: number;
-  /** Milliseconds since 1970, by the clock of the exchange. */
-  time: number;
-  /** Whether the buyer took the offer of a seller. */
-  isBuy: boolean;
-}
 
 export type FeedState = "waiting" | "live" | "lost";
 
@@ -30,17 +21,6 @@ interface DepthUpdate {
   b: Level[];
   a: Level[];
 }
-
-interface RestTrade {
-  /** Its number. */
-  a: number;
-  p: string;
-  q: string;
-  T: number;
-  m: boolean;
-}
-
-const read = ({ p, q, T, m }: RestTrade): MarketTrade => ({ price: Number(p), quantity: Number(q), time: T, isBuy: !m });
 
 /** What is offered at each price. */
 export class Book {
@@ -70,9 +50,6 @@ export class Book {
 }
 
 export class Feed {
-  onTrade: (trade: MarketTrade) => void = () => {};
-  /** The latest trades from before the connection, once for each contract and before its first order book counts as live. */
-  onHistory: (trades: MarketTrade[]) => void = () => {};
   onState: (state: FeedState) => void = () => {};
   book = new Book();
   state: FeedState = "waiting";
@@ -82,10 +59,8 @@ export class Feed {
   #early: DepthUpdate[] = [];
   #last = 0;
   #pause = 1000;
-  #hasHistory = false;
   #isDirect = false;
   #isRelayed = false;
-  #latestTrade = 0;
   #relay: ReturnType<typeof setTimeout> | undefined;
   #retry: ReturnType<typeof setTimeout> | undefined;
   #silence: ReturnType<typeof setTimeout> | undefined;
@@ -108,8 +83,6 @@ export class Feed {
   choose(symbol: string): void {
     if (symbol === this.#symbol) return;
     this.#symbol = symbol;
-    this.#hasHistory = false;
-    this.#latestTrade = 0;
     this.#say("waiting");
     if (!document.hidden) this.#connect();
   }
@@ -124,7 +97,7 @@ export class Feed {
     this.#disconnect();
     const symbol = this.#symbol;
     const name = symbol.toLowerCase();
-    const socket = new WebSocket(`${STREAMS}/stream?streams=${name}@depth@100ms/${name}@aggTrade`);
+    const socket = new WebSocket(`${STREAMS}/stream?streams=${name}@depth@100ms`);
     this.#socket = socket;
     this.#early = [];
     this.#last = 0;
@@ -134,12 +107,9 @@ export class Feed {
     socket.onmessage = (event) => {
       this.#watchSilence();
       const { data } = JSON.parse(event.data);
-      if (data.e === "aggTrade") {
-        this.onTrade({ price: Number(data.p), quantity: Number(data.q), time: data.T, isBuy: !data.m });
-      } else if (data.e === "depthUpdate") {
-        if (this.#last === 0) this.#early.push(data);
-        else this.#follow(data);
-      }
+      if (data.e !== "depthUpdate") return;
+      if (this.#last === 0) this.#early.push(data);
+      else this.#follow(data);
     };
     socket.onclose = () => {
       if (this.#socket === socket) this.#tryAgain();
@@ -150,11 +120,7 @@ export class Feed {
   async #load(socket: WebSocket, symbol: string): Promise<void> {
     try {
       const signal = AbortSignal.timeout(10_000);
-      const [whole, trades] = await Promise.all([
-        ask<{ lastUpdateId: number; bids: Level[]; asks: Level[] }>(`depth?symbol=${symbol}&limit=${LEVELS}`, signal),
-        // Without the old trades the new ones come all the same.
-        this.#hasHistory ? [] : ask<RestTrade[]>(`aggTrades?symbol=${symbol}&limit=200`, signal).catch(() => []),
-      ]);
+      const whole = await ask<{ lastUpdateId: number; bids: Level[]; asks: Level[] }>(`depth?symbol=${symbol}&limit=${LEVELS}`, signal);
       if (this.#socket !== socket) return;
       const book = new Book();
       book.take(whole.bids, whole.asks);
@@ -165,8 +131,6 @@ export class Feed {
       this.#isDirect = true;
       this.#isRelayed = false;
       clearTimeout(this.#relay);
-      if (!this.#hasHistory) this.onHistory(trades.map(read));
-      this.#hasHistory = true;
       this.#say("live");
     } catch {
       if (this.#socket === socket) this.#tryAgain();
@@ -182,16 +146,12 @@ export class Feed {
       try {
         const response = await fetch(`/api/market?symbol=${symbol}`, { signal: AbortSignal.timeout(10_000) });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const answer: { depth: { bids: Level[]; asks: Level[] }; trades: RestTrade[] } = await response.json();
+        const answer: { depth: { bids: Level[]; asks: Level[] } } = await response.json();
         if (!isAsked()) return;
         const book = new Book();
         book.take(answer.depth.bids, answer.depth.asks);
         if (!book.isWhole) throw new Error("There is nothing in the order book.");
         this.book = book;
-        const trades = answer.trades.filter(({ a }) => a > this.#latestTrade);
-        if (this.#latestTrade === 0) this.onHistory(trades.map(read));
-        else for (const trade of trades) this.onTrade(read(trade));
-        this.#latestTrade = trades.at(-1)?.a ?? this.#latestTrade;
         this.#isRelayed = true;
         this.#say("live");
       } catch {

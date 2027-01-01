@@ -5,7 +5,7 @@ import type { Side } from "./order/check.ts";
 import type { Stage } from "./stage.ts";
 
 const KEPT = "trial-strike";
-/** On a phone the result of a closed order covers the coin of the tool, so it doesn't stay for good. */
+/** What a closed order brought is old news after that. */
 const RESULT_STAYS_MS = 10_000;
 const NO_MARKET = "There is no live order book at the moment, so nothing can be matched. Please try it again shortly.";
 
@@ -55,9 +55,9 @@ export class OrderDesk {
     showWay(find("gain"), gain);
   }
 
-  /** After the page was loaded again, the coin of the open position lies there as before. */
+  /** After the page was loaded again, the open position stands on the coin as before. */
   showCoin(): void {
-    if (this.#open) this.#stage.scene?.landCoin(this.#face(this.#open), this.#open.price / this.#market.step);
+    if (this.#open) this.#stage.scene?.strike(this.#face(this.#open), true);
   }
 
   get #market(): Market {
@@ -74,9 +74,7 @@ export class OrderDesk {
     }
     this.#say(null);
     this.#keep({ symbol: market.symbol, side, quantity, ...match });
-    const face = this.#face(this.#open!);
-    scene?.throwCoin(face);
-    scene?.landCoin(face, match.price / market.step);
+    scene?.strike(this.#face(this.#open!));
     this.onOrder(side);
     this.#showReceipt();
     this.#close.focus({ preventScroll: true });
@@ -96,7 +94,7 @@ export class OrderDesk {
     this.#say(`Closed at ${price}. That ${gain < 0 ? "cost" : "brought"} you ${number(Math.abs(gain), 3)} USDT of play money, before fees.`);
     this.#leaving = setTimeout(() => this.#say(null), RESULT_STAYS_MS);
     this.#keep(null);
-    scene?.takeCoin();
+    scene?.strike(null);
     this.#show("press");
     this.#buttons[open.side].focus({ preventScroll: true });
   }
