@@ -75,6 +75,7 @@ export class MarketScene {
       this.#run();
     }).observe(coinPlace);
     this.#letTurn();
+    if (groundPlace && !calm) this.#letFeel(groundPlace);
   }
 
   /** In small steps, because each of them keeps the page busy for a moment. */
@@ -180,6 +181,17 @@ export class MarketScene {
     };
     place.addEventListener("pointerup", letGo);
     place.addEventListener("pointercancel", letGo);
+  }
+
+  /** The relief feels the pointer on the whole page. A finger counts as long as it touches the screen. */
+  #letFeel(place: HTMLElement): void {
+    const feel = ({ clientX, clientY }: PointerEvent) => {
+      const { left, bottom, width, height } = place.getBoundingClientRect();
+      if (height > 0) this.#ground.pointer = { across: (clientX - left) / width, up: (bottom - clientY) / height };
+    };
+    addEventListener("pointermove", feel, { passive: true });
+    addEventListener("pointerdown", feel, { passive: true });
+    document.documentElement.addEventListener("pointerleave", () => (this.#ground.pointer = null));
   }
 
   #measure(): void {

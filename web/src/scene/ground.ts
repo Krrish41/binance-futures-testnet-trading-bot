@@ -2,6 +2,7 @@
 import { BufferAttribute, BufferGeometry, DataTexture, FloatType, MathUtils, Mesh, NearestFilter, RedFormat, ShaderMaterial } from "three";
 import { STEPS } from "../market.ts";
 import { covered } from "./motion.ts";
+import { type Hand, Waves } from "./waves.ts";
 
 const COLUMNS = STEPS * 2;
 /** The first one is the market of now, and every few seconds a copy of it begins its way to the back. */
@@ -23,6 +24,19 @@ const GLIDES = 7;
 const SWELL = 0.14;
 const SWELL_BEGINS = 2;
 const SWELL_RISES = 6;
+/** In heights of the strip: how high the edge stands where nobody trades, and how much higher where most is offered. */
+const LOWEST = 0.32;
+const RISE = 0.64;
+/** The edge goes along with the pointer, and the further away the pointer is, the less. In heights of the strip, above and below the edge. */
+const FEELS = { above: 2.6, below: 0.9 };
+const GOES_ALONG = 0.66;
+const TAKES_HOLD = 9;
+
+/** The pointer in shares of the strip: from its left edge, and from its lower one, so that 1 is the upper edge. */
+export interface Pointer {
+  across: number;
+  up: number;
+}
 
 /** Heights from 0 to 1, from the buyers far below the price to the sellers far above it. */
 export function profileOf(depth: ArrayLike<number>): Float32Array {
@@ -45,14 +59,24 @@ export function profileOf(depth: ArrayLike<number>): Float32Array {
 }
 
 const VERTEX = /* glsl */ `
-  uniform sampler2D heights; uniform float shift; uniform float middle; uniform float spread; uniform float time; uniform float swell;
+  uniform sampler2D heights; uniform sampler2D waves;
+  uniform float shift; uniform float middle; uniform float spread; uniform float time; uniform float swell;
   varying vec3 vNormal;
   const vec2 LAST = vec2(${COLUMNS - 1}.0, ${ROWS - 1}.0);
   float back(float row) { return clamp((row - 1.0 + shift) / ${ROWS - 2}.0, 0.0, 1.0); }
+  // The waves stay where they are in the window while the rows of the market go to the back.
+  float lifted(float column, float row) {
+    float at = back(row) * ${ROWS - 2}.0;
+    ivec2 near = ivec2(column, at);
+    return mix(texelFetch(waves, near, 0).r, texelFetch(waves, ivec2(near.x, min(near.y + 1, ${ROWS - 2})), 0).r, fract(at));
+  }
   float height(float column, float row) {
     vec2 at = clamp(vec2(column, row), vec2(0.0), LAST);
     float wave = 0.6 * sin(at.x * 0.085 + at.y * 0.07 + time * 0.42) + 0.4 * sin(at.x * 0.047 - at.y * 0.05 - time * 0.27);
     float depth = texelFetch(heights, ivec2(at), 0).r * ${1 - SWELL} + wave * swell;
+    // Up as far as the relief may rise, down as far as it may fall, and soft between the two, or a wave had a corner there.
+    float lift = lifted(at.x, at.y);
+    depth += lift * mix(depth, 1.0 - depth, smoothstep(-0.2, 0.2, lift));
     return depth * mix(0.25, 1.0, smoothstep(0.0, 1.0, back(at.y)));
   }
   void main() {
@@ -65,7 +89,7 @@ const VERTEX = /* glsl */ `
     float across = middle + (column / LAST.x * 2.0 - 1.0) * spread;
     // It begins below its strip and ends below the upper edge, so it never reaches what hangs or stands above it.
     // And it is never so low that its edge would cut the two words on it.
-    float up = -0.36 + 0.68 * back(row) + 0.64 * height(column, row);
+    float up = mix(-0.36, ${LOWEST}, back(row)) + ${RISE} * height(column, row);
     gl_Position = vec4(across * 2.0 - 1.0, up * 2.0 - 1.0, back(row) * 1.8 - 0.9, 1.0);
   }`;
 
@@ -83,6 +107,10 @@ export class Ground {
   readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
   readonly #heights = new Float32Array(COLUMNS * ROWS);
   readonly #texture = new DataTexture(this.#heights, COLUMNS, ROWS, RedFormat, FloatType);
+  readonly #waves = new Waves(COLUMNS, ROWS - 1);
+  readonly #waveTexture = new DataTexture(this.#waves.shown, COLUMNS, ROWS - 1, RedFormat, FloatType);
+  #hand: Hand = { column: 0, row: ROWS - 2, lift: 0, force: 0 };
+  pointer: Pointer | null = null;
   /** Where the price stands, from 0 at the left edge of the window to 1. The relief follows a little softer than the page. */
   priceAt = 0.5;
   #goal: Float32Array;
@@ -92,9 +120,19 @@ export class Ground {
   constructor(depth: ArrayLike<number>) {
     this.#goal = profileOf(depth);
     for (let row = 0; row < ROWS; row += 1) this.#heights.set(this.#goal, row * COLUMNS);
-    this.#texture.minFilter = this.#texture.magFilter = NearestFilter;
-    this.#texture.needsUpdate = true;
-    const uniforms = { heights: { value: this.#texture }, shift: { value: 0 }, middle: { value: 0.5 }, spread: { value: 1 }, time: { value: 0 }, swell: { value: 0 } };
+    for (const texture of [this.#texture, this.#waveTexture]) {
+      texture.minFilter = texture.magFilter = NearestFilter;
+      texture.needsUpdate = true;
+    }
+    const uniforms = {
+      heights: { value: this.#texture },
+      waves: { value: this.#waveTexture },
+      shift: { value: 0 },
+      middle: { value: 0.5 },
+      spread: { value: 1 },
+      time: { value: 0 },
+      swell: { value: 0 },
+    };
     this.mesh = new Mesh(grid(), new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms }));
     this.mesh.frustumCulled = false;
   }
@@ -130,6 +168,27 @@ export class Ground {
     for (; this.#since >= ROW_SECONDS; this.#since -= ROW_SECONDS) this.#heights.copyWithin(COLUMNS, 0, COLUMNS * (ROWS - 1));
     this.mesh.material.uniforms["shift"]!.value = this.#since / ROW_SECONDS;
     this.#texture.needsUpdate = true;
+    this.#feel(seconds);
+  }
+
+  /** The edge bends towards the pointer: up to a pointer above it, and down to one below. */
+  #feel(seconds: number): void {
+    const { middle, spread } = this.mesh.material.uniforms as Record<string, { value: number }>;
+    let { column, row, lift, force } = this.#hand;
+    let wanted = 0;
+    if (this.pointer) {
+      const { across, up } = this.pointer;
+      column = (((across - middle!.value) / spread!.value + 1) / 2) * (COLUMNS - 1);
+      const edge = this.#heights[(ROWS - 1) * COLUMNS + MathUtils.clamp(Math.round(column), 0, COLUMNS - 1)]! * (1 - SWELL);
+      const away = up - LOWEST - RISE * edge;
+      // About the reverse of what `lift` does in the shader.
+      const exactly = away / RISE / Math.max(0.05, away > 0 ? 1 - edge : edge);
+      lift = MathUtils.clamp(exactly, -GOES_ALONG, GOES_ALONG);
+      wanted = 1 - MathUtils.smoothstep(Math.abs(away), 0, away > 0 ? FEELS.above : FEELS.below);
+    }
+    force += (wanted - force) * covered(seconds, TAKES_HOLD);
+    this.#hand = { column, row, lift, force: force < 1e-4 ? 0 : force };
+    if (this.#waves.move(seconds, this.#hand)) this.#waveTexture.needsUpdate = true;
   }
 }
 
