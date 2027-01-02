@@ -1,5 +1,5 @@
 /** The order book as one low, matte relief. What buyers want rises to the left of the price, what sellers offer to the right. */
-import { BufferAttribute, BufferGeometry, DataTexture, FloatType, Mesh, NearestFilter, RedFormat, ShaderMaterial } from "three";
+import { BufferAttribute, BufferGeometry, DataTexture, FloatType, MathUtils, Mesh, NearestFilter, RedFormat, ShaderMaterial } from "three";
 import { STEPS } from "../market.ts";
 import { covered } from "./motion.ts";
 
@@ -18,6 +18,11 @@ const FEWEST_STEPS = 42;
 /** Another contract, or the first live moment after the recorded one: the whole relief takes the new shape. */
 const SETTLING_SECONDS = 4;
 const SETTLES = 1.6;
+const GLIDES = 7;
+/** A slow swell runs through the relief, so that its edge is a wave also while the market stands still. It rises softly at the start. */
+const SWELL = 0.14;
+const SWELL_BEGINS = 2;
+const SWELL_RISES = 6;
 
 /** Heights from 0 to 1, from the buyers far below the price to the sellers far above it. */
 export function profileOf(depth: ArrayLike<number>): Float32Array {
@@ -40,13 +45,15 @@ export function profileOf(depth: ArrayLike<number>): Float32Array {
 }
 
 const VERTEX = /* glsl */ `
-  uniform sampler2D heights; uniform float shift; uniform float middle; uniform float reach;
+  uniform sampler2D heights; uniform float shift; uniform float middle; uniform float spread; uniform float time; uniform float swell;
   varying vec3 vNormal;
   const vec2 LAST = vec2(${COLUMNS - 1}.0, ${ROWS - 1}.0);
   float back(float row) { return clamp((row - 1.0 + shift) / ${ROWS - 2}.0, 0.0, 1.0); }
   float height(float column, float row) {
     vec2 at = clamp(vec2(column, row), vec2(0.0), LAST);
-    return texelFetch(heights, ivec2(at), 0).r * mix(0.25, 1.0, smoothstep(0.0, 1.0, back(at.y)));
+    float wave = 0.6 * sin(at.x * 0.085 + at.y * 0.07 + time * 0.42) + 0.4 * sin(at.x * 0.047 - at.y * 0.05 - time * 0.27);
+    float depth = texelFetch(heights, ivec2(at), 0).r * ${1 - SWELL} + wave * swell;
+    return depth * mix(0.25, 1.0, smoothstep(0.0, 1.0, back(at.y)));
   }
   void main() {
     float column = position.x;
@@ -55,7 +62,7 @@ const VERTEX = /* glsl */ `
       (height(column - 2.0, row) - height(column + 2.0, row)) * ${COLUMNS / 4}.0 * 0.12,
       1.0,
       (height(column, row - 1.0) - height(column, row + 1.0)) * ${(ROWS - 2) / 2}.0 * 0.7);
-    float across = middle + (column / LAST.x * 2.0 - 1.0) * max(middle, 1.0 - middle) * ${STEPS}.0 / reach;
+    float across = middle + (column / LAST.x * 2.0 - 1.0) * spread;
     // It begins below its strip and ends below the upper edge, so it never reaches what hangs or stands above it.
     // And it is never so low that its edge would cut the two words on it.
     float up = -0.36 + 0.68 * back(row) + 0.64 * height(column, row);
@@ -63,19 +70,21 @@ const VERTEX = /* glsl */ `
   }`;
 
 const FRAGMENT = /* glsl */ `
-  uniform float strength; varying vec3 vNormal;
+  varying vec3 vNormal;
   void main() {
     float light = dot(normalize(vNormal), normalize(vec3(-0.45, 0.75, -0.5)));
     vec3 colour = mix(vec3(0.008, 0.125, 0.085), vec3(0.018, 0.26, 0.178), smoothstep(0.15, 1.0, light));
     // Less than one step of the screen, so that the soft shade shows no bands.
     float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-    gl_FragColor = vec4(colour + grain / 255.0, strength);
+    gl_FragColor = vec4(colour + grain / 255.0, 1.0);
   }`;
 
 export class Ground {
   readonly mesh: Mesh<BufferGeometry, ShaderMaterial>;
   readonly #heights = new Float32Array(COLUMNS * ROWS);
   readonly #texture = new DataTexture(this.#heights, COLUMNS, ROWS, RedFormat, FloatType);
+  /** Where the price stands, from 0 at the left edge of the window to 1. The relief follows a little softer than the page. */
+  priceAt = 0.5;
   #goal: Float32Array;
   #since = 0;
   #settling = 0;
@@ -85,8 +94,8 @@ export class Ground {
     for (let row = 0; row < ROWS; row += 1) this.#heights.set(this.#goal, row * COLUMNS);
     this.#texture.minFilter = this.#texture.magFilter = NearestFilter;
     this.#texture.needsUpdate = true;
-    const uniforms = { heights: { value: this.#texture }, shift: { value: 0 }, middle: { value: 0.5 }, reach: { value: WIDEST }, strength: { value: 1 } };
-    this.mesh = new Mesh(grid(), new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, transparent: true }));
+    const uniforms = { heights: { value: this.#texture }, shift: { value: 0 }, middle: { value: 0.5 }, spread: { value: 1 }, time: { value: 0 }, swell: { value: 0 } };
+    this.mesh = new Mesh(grid(), new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms }));
     this.mesh.frustumCulled = false;
   }
 
@@ -95,18 +104,23 @@ export class Ground {
     if (isOther) this.#settling = SETTLING_SECONDS;
   }
 
-  /** `middle` is where the price stands, from 0 at the left edge to 1. The other edge is up to `width` CSS pixels away. */
-  place(middle: number, width: number): void {
-    this.mesh.material.uniforms["middle"]!.value = middle;
-    this.mesh.material.uniforms["reach"]!.value = Math.min(WIDEST, Math.max(FEWEST_STEPS, width / PIXELS_A_STEP));
+  /** With the price at `middle`, the further edge of a window of so many CSS pixels shows the last step that is smooth. */
+  fit(middle: number, width: number): void {
+    const further = Math.max(middle, 1 - middle);
+    const steps = Math.min(WIDEST, Math.max(FEWEST_STEPS, (further * width) / PIXELS_A_STEP));
+    this.mesh.material.uniforms["spread"]!.value = (further * STEPS) / steps;
   }
 
-  /** From 0, when nothing of it is left, to 1. */
-  set strength(strength: number) {
-    this.mesh.material.uniforms["strength"]!.value = strength;
+  /** At once, without the way there. */
+  jump(): void {
+    this.mesh.material.uniforms["middle"]!.value = this.priceAt;
   }
 
   move(seconds: number): void {
+    const { middle, time, swell } = this.mesh.material.uniforms as Record<string, { value: number }>;
+    middle!.value += (this.priceAt - middle!.value) * covered(seconds, GLIDES);
+    time!.value += seconds;
+    swell!.value = SWELL * MathUtils.smoothstep(time!.value, SWELL_BEGINS, SWELL_BEGINS + SWELL_RISES);
     const isSettling = this.#settling > 0;
     const share = covered(seconds, isSettling ? SETTLES : FOLLOWS);
     const end = isSettling ? this.#heights.length : COLUMNS;

@@ -6,6 +6,9 @@ export function element<K extends keyof HTMLElementTagNameMap>(name: K, text = "
   return made;
 }
 
+/** Lets the browser show a picture and answer the visitor before the next piece of work. A hidden page waits until it is seen. */
+export const breathe = () => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done)));
+
 export const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export const number = (value: number, places = 0) =>

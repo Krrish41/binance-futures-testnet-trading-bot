@@ -1,12 +1,12 @@
 /** What both pages have in common: the live market, the coin, the relief, and the choice between three contracts. */
-import { Choice, calm, day, find, number } from "./dom.ts";
+import { Choice, breathe, calm, day, find, number } from "./dom.ts";
 import { type Book, Feed } from "./exchange/feed.ts";
 import { MARKETS, type Market, depthOf } from "./market.ts";
 import type { MarketScene } from "./scene/market-scene.ts";
-import { turnAt } from "./scene/motion.ts";
+import { viewAt } from "./scene/motion.ts";
 
-/** The relief is gone before the next part of the page arrives, in heights of the window. */
-const GROUND_GONE = 0.16;
+/** The two words on the relief are gone before the next part of the page arrives, in heights of the window. */
+const SIDES_GONE = 0.08;
 
 export class Stage {
   market: Market = MARKETS[0]!;
@@ -16,7 +16,8 @@ export class Stage {
   /** Called a few times a second. */
   onPrice: () => void = () => {};
   readonly #feed = new Feed(this.market.symbol);
-  readonly #canvas = find("scene") as unknown as HTMLCanvasElement;
+  readonly #coin = find("coin");
+  readonly #ground = document.getElementById("ground");
   readonly #parts = [...document.querySelectorAll<HTMLElement>("[data-half-turns]")];
   #recordedOn = "";
   /** Which market the relief shows, and nothing as long as it is the recorded one. */
@@ -70,16 +71,22 @@ export class Stage {
     this.onPrice();
   }
 
-  /** On a wide window coin and relief stand still while the words move. On a narrow one they move along. */
-  #look(): void {
-    const isFixed = getComputedStyle(this.#canvas).position === "fixed";
-    const strength = isFixed ? Math.max(0, 1 - scrollY / (innerHeight * GROUND_GONE)) : 1;
-    document.documentElement.style.setProperty("--ground", String(strength));
-    const stops = this.#parts.map((part) => ({ at: part.offsetTop, halfTurns: Number(part.dataset["halfTurns"]) }));
-    this.scene?.look(turnAt(scrollY, stops), strength);
+  /** The relief stays at the lower edge of the window along the whole page, and each part shows another piece of it. */
+  #look(scene = this.scene): void {
+    this.#ground?.style.setProperty("--sides", String(Math.max(0, 1 - scrollY / (innerHeight * SIDES_GONE))));
+    const { left, width } = this.#coin.getBoundingClientRect();
+    const belowTheCoin = (left + width / 2) / document.documentElement.clientWidth;
+    const stops = this.#parts.map(({ offsetTop, dataset }) => ({
+      at: offsetTop,
+      halfTurns: Number(dataset["halfTurns"]),
+      priceAt: Number(dataset["priceAt"] ?? belowTheCoin),
+    }));
+    scene?.look(viewAt(scrollY, stops));
   }
 
+  /** The page is there with its still pictures first, and the scene takes their place when it is ready. */
   async #build(): Promise<void> {
+    await breathe();
     const [{ MarketScene, NoGraphics }, { default: recorded }] = await Promise.all([
       import("./scene/market-scene.ts"),
       import("./exchange/recorded-market.json"),
@@ -88,17 +95,18 @@ export class Stage {
     if (!this.book) find("price-now").textContent = number(recorded.price, this.market.places);
     let scene: MarketScene;
     try {
-      scene = new MarketScene(this.#canvas, find("coin"), document.getElementById("ground"), recorded.depth, calm);
+      scene = new MarketScene(this.#coin, this.#ground, recorded.depth, calm);
     } catch (error) {
       // The still pictures stay. Prices and orders don't need the scene.
       if (error instanceof NoGraphics) return;
       throw error;
     }
     await document.fonts.load("800 20px Besley");
+    this.#look(scene);
     await scene.prepare();
     this.scene = scene;
     this.onScene();
     this.#look();
-    this.#canvas.dataset["state"] = "live";
+    for (const canvas of document.querySelectorAll("canvas")) canvas.dataset["state"] = "live";
   }
 }

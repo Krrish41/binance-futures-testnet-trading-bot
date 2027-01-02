@@ -274,19 +274,20 @@ for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [1000, 700],
     await page.setViewportSize({ width, height });
     await open(page);
     await live(page);
-    /** What comes closer than eight pixels to the coin or lies on the relief. */
+    /** What comes closer than eight pixels to the coin, or lies on the relief while that still has its two words. */
     const touched = () =>
       page.evaluate(() => {
         const place = document.getElementById("coin")!.getBoundingClientRect();
         const [x, y, radius] = [(place.left + place.right) / 2, (place.top + place.bottom) / 2, (Math.min(place.width, place.height) * 0.9) / 2];
         const ground = document.getElementById("ground")!.getBoundingClientRect();
-        const isGround = ground.height > 0 && Number(getComputedStyle(document.documentElement).getPropertyValue("--ground")) > 0;
+        const isGround = ground.height > 0;
+        const hasWords = isGround && Number(getComputedStyle(document.querySelector("#ground span")!).opacity) > 0;
         const words = [...document.querySelectorAll<HTMLElement>("h1, h2, p, pre, nav a, .name, button, .button, .evidence, .shell")]
           .filter((item) => item.offsetParent !== null && !item.matches(".skip"))
           .map((item) => ({ name: item.id || item.textContent.trim().slice(0, 30), box: item.getBoundingClientRect() }));
         const near = words.filter(({ box }) => {
           const away = Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom));
-          const isOnGround = isGround && box.bottom > ground.top && box.top < Math.min(innerHeight, ground.bottom);
+          const isOnGround = hasWords && box.bottom > ground.top && box.top < ground.bottom;
           return box.width > 0 && (away < radius + 8 || isOnGround);
         });
         return [...near.map(({ name }) => name), ...(isGround && y + radius > ground.top ? ["the relief"] : [])];
@@ -296,7 +297,13 @@ for (const [width, height] of [[360, 640], [390, 844], [820, 1180], [1000, 700],
       await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), top);
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       expect(await touched(), `${top} pixels down`).toEqual([]);
+      const ground = (await page.locator("#ground").boundingBox()) ?? { y: height, height: 0 };
+      expect(ground.y + ground.height, `the relief ${top} pixels down`).toBeCloseTo(height, 1);
     }
+    // At the end of the page the last words stand above the relief.
+    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    const [last, relief] = [(await page.locator(".last").boundingBox())!, await page.locator("#ground").boundingBox()];
+    expect(last.y + last.height).toBeLessThanOrEqual(relief?.y ?? height);
     await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
     await buy(page).click();
     await expect.poll(touched).toEqual([]);

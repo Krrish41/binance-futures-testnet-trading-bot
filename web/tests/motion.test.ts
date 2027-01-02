@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Sharpness, type Swing, covered, swing, turnAt } from "../src/scene/motion.ts";
+import { Sharpness, type Swing, covered, swing, viewAt } from "../src/scene/motion.ts";
 
 const RATES = [30, 60, 144, 360];
 
@@ -28,14 +28,21 @@ test("the spring is a spring: its speed is the change of its place", () => {
   assert.ok(Math.abs(still.place - start.place) < 1e-12 && Math.abs(still.speed - start.speed) < 1e-12);
 });
 
-test("the coin shows one side at the beginning of each part, and turns only between two parts", () => {
-  const stops = [{ at: 0, halfTurns: 0 }, { at: 900, halfTurns: 1 }, { at: 1900, halfTurns: 1 }, { at: 2800, halfTurns: 2 }];
-  const turns = (...places: number[]) => places.map((place) => turnAt(place, stops) / Math.PI);
-  assert.deepEqual(turns(0, 100, 450, 850, 900, 1400, 1900, 2750, 2800, 3500), [0, 0, 0.5, 1, 1, 1, 1, 2, 2, 2]);
+test("coin and relief have one view at the beginning of each part, and move only between two parts", () => {
+  const stops = [
+    { at: 0, halfTurns: 0, priceAt: 0.75 },
+    { at: 900, halfTurns: 1, priceAt: 0.25 },
+    { at: 1900, halfTurns: 1, priceAt: 0.5 },
+    { at: 2800, halfTurns: 2, priceAt: 0.75 },
+  ];
+  const views = (...places: number[]) => places.map((place) => viewAt(place, stops));
+  const places = [0, 100, 450, 850, 900, 1400, 1900, 2750, 2800, 3500];
+  assert.deepEqual(views(...places).map(({ halfTurns }) => halfTurns), [0, 0, 0.5, 1, 1, 1, 1, 2, 2, 2]);
+  assert.deepEqual(views(...places).map(({ priceAt }) => priceAt), [0.75, 0.75, 0.5, 0.25, 0.25, 0.375, 0.5, 0.75, 0.75, 0.75]);
   // Safari scrolls a little over the end of the page.
-  assert.deepEqual(turns(-80), [0]);
-  assert.equal(turnAt(300, [{ at: 0, halfTurns: 0 }]), 0);
-  for (let place = 1; place < 3000; place += 1) assert.ok(turnAt(place, stops) >= turnAt(place - 1, stops));
+  assert.deepEqual(views(-80), [{ halfTurns: 0, priceAt: 0.75 }]);
+  assert.deepEqual(viewAt(300, [{ at: 0, halfTurns: 0, priceAt: 0.5 }]), { halfTurns: 0, priceAt: 0.5 });
+  for (let place = 1; place < 3000; place += 1) assert.ok(viewAt(place, stops).halfTurns >= viewAt(place - 1, stops).halfTurns);
 });
 
 test("everything else that moves covers the same way in the same time", () => {

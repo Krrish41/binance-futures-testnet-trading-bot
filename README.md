@@ -10,7 +10,7 @@ The requests are signed without a ready-made library, so that the code shows how
 
 [![The first screen: the live price, the buttons to buy and to sell, a gold coin with the words TRIAL STRIKE and below it a dark green relief between the words Buyers and Sellers](docs/market.jpg)](https://trial-strike.vercel.app)
 
-The price is live, and the relief at the bottom is the live order book of the testnet. To the left of the price it rises with what buyers want, to the right with what sellers offer, added up from the price outwards and smoothed.
+The price is live, and the relief at the bottom is the live order book of the testnet. To the left of the price it rises with what buyers want, to the right with what sellers offer, added up from the price outwards and smoothed. It stays at the lower edge along the whole page, each part shows another piece of it, and a slow swell keeps it moving while the market stands still.
 
 Press **Buy** or **Sell**, and your order is matched with the best live offers, one price after the other, as an exchange does it. The coin turns over and carries your order, and from then on the page shows what closing it would bring at this moment. This happens in your browser. The order is sent nowhere and needs no account.
 

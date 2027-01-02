@@ -1,12 +1,14 @@
 /**
- * One gold coin, and on the first page the order book as a low relief. Both are drawn exactly where the page has an element
- * for them. So the layout of the page decides what lies beside them, and nothing ever stands in front of the coin.
+ * One gold coin, and on the first page the order book as a low relief. Each has a canvas of its own in its element of the
+ * page. So the layout decides what lies beside them, the coin is drawn only while it turns, and the relief, which always
+ * moves, costs no more than its strip.
  */
-import { DirectionalLight, NeutralToneMapping, PerspectiveCamera, Scene, Vector4, WebGLRenderer } from "three";
+import { DirectionalLight, NeutralToneMapping, PerspectiveCamera, Scene, WebGLRenderer } from "three";
+import { breathe } from "../dom.ts";
 import { Coin } from "./coin.ts";
 import { Ground } from "./ground.ts";
 import { lampsFor } from "./lamps.ts";
-import { Sharpness, type Swing, swing } from "./motion.ts";
+import { Sharpness, type Swing, type View, swing } from "./motion.ts";
 import { type FaceText, Press } from "./relief.ts";
 
 const ROUND = Math.PI * 2;
@@ -19,7 +21,7 @@ export class NoGraphics extends Error {}
 
 export class MarketScene {
   readonly #renderer: WebGLRenderer;
-  readonly #canvas: HTMLCanvasElement;
+  #landRenderer: WebGLRenderer | null = null;
   readonly #coinPlace: HTMLElement;
   readonly #groundPlace: HTMLElement | null;
   readonly #calm: boolean;
@@ -30,10 +32,10 @@ export class MarketScene {
   readonly #ground: Ground;
   readonly #press = new Press();
   readonly #sharpness = new Sharpness();
-  readonly #coinView = new Vector4();
-  readonly #groundView = new Vector4();
+  /** In CSS pixels. */
+  #coinSide = 1;
+  #hasLand = false;
 
-  #strength = 1;
   /** Where the page has turned the coin to, and how far the visitor has turned it from there. */
   #pageTurn = 0;
   #ownTurn = 0;
@@ -45,28 +47,18 @@ export class MarketScene {
   #isTurningOver = false;
 
   #isReady = false;
-  #isSeen = true;
+  #isCoinSeen = true;
   #isNew = true;
   #last = 0;
   #frame = 0;
   #pause: ReturnType<typeof setTimeout> | undefined;
 
-  constructor(canvas: HTMLCanvasElement, coinPlace: HTMLElement, groundPlace: HTMLElement | null, depth: ArrayLike<number>, calm: boolean) {
-    this.#canvas = canvas;
+  constructor(coinPlace: HTMLElement, groundPlace: HTMLElement | null, depth: ArrayLike<number>, calm: boolean) {
     this.#coinPlace = coinPlace;
     this.#groundPlace = groundPlace;
     this.#calm = calm;
-    const context = canvas.getContext("webgl2", {
-      alpha: true,
-      antialias: true,
-      powerPreference: "high-performance",
-      failIfMajorPerformanceCaveat: true,
-    });
-    if (!context || isDrawnByProcessor(context)) throw new NoGraphics("There is no graphics card for WebGL 2.");
-    this.#renderer = new WebGLRenderer({ canvas, context });
+    this.#renderer = rendererIn(coinPlace);
     this.#renderer.toneMapping = NeutralToneMapping;
-    this.#renderer.autoClear = false;
-    this.#renderer.setClearColor(0, 0);
     this.#coin = new Coin(Math.min(8, this.#renderer.capabilities.getMaxAnisotropy()));
     const lamp = new DirectionalLight(0xfff2dd, 1.6);
     lamp.position.set(-0.5, 0.9, 0.7);
@@ -75,23 +67,32 @@ export class MarketScene {
     this.#ground = new Ground(depth);
     this.#land.add(this.#ground.mesh);
     const watched = new ResizeObserver(() => this.#measure());
-    for (const place of [canvas, coinPlace, groundPlace]) if (place) watched.observe(place);
+    for (const place of [coinPlace, groundPlace]) if (place) watched.observe(place);
     addEventListener("resize", () => this.#measure());
     document.addEventListener("visibilitychange", () => this.#run());
     new IntersectionObserver(([entry]) => {
-      this.#isSeen = entry!.isIntersecting;
+      this.#isCoinSeen = entry!.isIntersecting;
       this.#run();
-    }).observe(canvas);
+    }).observe(coinPlace);
     this.#letTurn();
   }
 
+  /** In small steps, because each of them keeps the page busy for a moment. */
   async prepare(): Promise<void> {
+    await breathe();
     this.#room.environment = lampsFor(this.#renderer);
     this.#room.environmentIntensity = 1.15;
+    await breathe();
     this.#coin.strike("front", this.#renderer, this.#press, null);
-    this.#measure();
     await this.#renderer.compileAsync(this.#room, this.#camera);
-    await this.#renderer.compileAsync(this.#land, this.#camera);
+    if (this.#groundPlace) {
+      this.#landRenderer = rendererIn(this.#groundPlace);
+      await breathe();
+      await this.#landRenderer.compileAsync(this.#land, this.#camera);
+    }
+    await breathe();
+    this.#measure();
+    this.#ground.jump();
     this.#isReady = true;
     this.#draw(performance.now());
   }
@@ -101,15 +102,14 @@ export class MarketScene {
     this.#ground.follow(depth, isOther);
   }
 
-  /** How far the page has turned the coin, and how much of the relief is left. */
-  look(turn: number, strength: number): void {
-    if (turn === this.#pageTurn && strength === this.#strength) return;
-    if (turn !== this.#pageTurn) {
-      this.#endTurn();
-      this.#ownTurn = Math.round(this.#ownTurn / ROUND) * ROUND;
-    }
+  /** What this place of the page shows of the coin and of the relief. */
+  look({ halfTurns, priceAt }: View): void {
+    if (!this.#calm || !this.#isReady) this.#ground.priceAt = priceAt;
+    const turn = halfTurns * Math.PI;
+    if (turn === this.#pageTurn) return;
+    this.#endTurn();
+    this.#ownTurn = Math.round(this.#ownTurn / ROUND) * ROUND;
     this.#pageTurn = turn;
-    this.#strength = strength;
     this.#isNew = true;
     this.#run();
   }
@@ -166,7 +166,7 @@ export class MarketScene {
     });
     place.addEventListener("pointermove", ({ movementX }) => {
       if (!this.#isHeld) return;
-      const way = movementX / (this.#coinView.z * 0.45);
+      const way = movementX / (this.#coinSide * 0.45);
       this.#ownTurn += way;
       this.#turn = { place: this.#turn.place + way, speed: 0 };
       this.#isNew = true;
@@ -182,27 +182,26 @@ export class MarketScene {
     place.addEventListener("pointercancel", letGo);
   }
 
-  /** In CSS pixels. WebGL counts from the lower edge. */
   #measure(): void {
-    const frame = this.#canvas.getBoundingClientRect();
     this.#sharpness.most = Math.min(2, devicePixelRatio);
-    this.#renderer.setPixelRatio(this.#sharpness.value);
-    this.#renderer.setSize(frame.width, frame.height, false);
     const coin = this.#coinPlace.getBoundingClientRect();
-    const side = Math.min(coin.width, coin.height);
-    const middle = (coin.left + coin.right) / 2 - frame.left;
-    this.#coinView.set(middle - side / 2, frame.bottom - (coin.top + coin.bottom + side) / 2, side, side);
+    this.#coinSide = Math.min(coin.width, coin.height);
+    this.#renderer.setPixelRatio(this.#sharpness.value);
+    this.#renderer.setSize(this.#coinSide, this.#coinSide, false);
     const ground = this.#groundPlace?.getBoundingClientRect();
-    if (ground?.width) this.#groundView.set(ground.left - frame.left, frame.bottom - ground.bottom, ground.width, ground.height);
-    else this.#groundView.set(0, 0, 0, 0);
-    this.#ground.place(middle / frame.width, Math.max(middle, frame.width - middle));
+    this.#hasLand = !!ground && ground.width * ground.height > 0;
+    if (ground && this.#landRenderer && this.#hasLand) {
+      this.#landRenderer.setPixelRatio(this.#sharpness.value);
+      this.#landRenderer.setSize(ground.width, ground.height, false);
+      this.#ground.fit((coin.left + coin.width / 2) / ground.width, ground.width);
+    }
     this.#isNew = true;
-    // A new size empties the canvas, so it is drawn at once and not with the next picture.
-    if (this.#isReady) this.#show();
+    // A new size empties a canvas, so both are drawn at once and not with the next picture.
+    if (this.#isReady) this.show();
   }
 
   #run(): void {
-    if (!this.#isReady || this.#frame || document.hidden || !this.#isSeen) return;
+    if (!this.#isReady || this.#frame || document.hidden) return;
     clearTimeout(this.#pause);
     if (!this.#calm) this.#last = performance.now();
     this.#frame = requestAnimationFrame((now) => this.#draw(now));
@@ -214,11 +213,11 @@ export class MarketScene {
     this.#last = now;
     if (this.#sharpness.watch(passed)) this.#measure();
     const seconds = Math.min(this.#calm ? CALM_MS / 1000 : 0.25, passed / 1000);
-    const hasGround = this.#strength > 0 && this.#groundView.z > 0;
-    if (hasGround) this.#ground.move(seconds);
-    if (this.#moveCoin(seconds) || this.#isNew || hasGround) this.#show();
+    if (this.#hasLand) this.#ground.move(seconds);
+    if (this.#moveCoin(seconds)) this.#isNew = true;
+    this.show();
     if (this.#calm) this.#pause = setTimeout(() => this.#run(), CALM_MS);
-    else if (!document.hidden && this.#isSeen) this.#frame = requestAnimationFrame((next) => this.#draw(next));
+    else if (!document.hidden) this.#frame = requestAnimationFrame((next) => this.#draw(next));
   }
 
   /** Returns whether it moves. */
@@ -237,20 +236,28 @@ export class MarketScene {
     return false;
   }
 
-  #show(): void {
+  /** Draws both at once. The coin only if it has changed. */
+  show(): void {
+    if (this.#hasLand) this.#landRenderer!.render(this.#land, this.#camera);
+    if (!this.#isNew || !this.#isCoinSeen) return;
     this.#isNew = false;
     this.#coin.group.rotation.set(REST.tilt, REST.turn + this.#turn.place, 0);
-    this.#ground.strength = this.#strength;
-    const { width, height } = this.#canvas.getBoundingClientRect();
-    this.#renderer.setViewport(0, 0, width, height);
-    this.#renderer.clear();
-    if (this.#strength > 0 && this.#groundView.z > 0) {
-      this.#renderer.setViewport(this.#groundView);
-      this.#renderer.render(this.#land, this.#camera);
-    }
-    this.#renderer.setViewport(this.#coinView);
     this.#renderer.render(this.#room, this.#camera);
   }
+}
+
+function rendererIn(place: HTMLElement): WebGLRenderer {
+  const canvas = place.querySelector("canvas")!;
+  const context = canvas.getContext("webgl2", {
+    alpha: true,
+    antialias: true,
+    powerPreference: "high-performance",
+    failIfMajorPerformanceCaveat: true,
+  });
+  if (!context || isDrawnByProcessor(context)) throw new NoGraphics("There is no graphics card for WebGL 2.");
+  const renderer = new WebGLRenderer({ canvas, context });
+  renderer.setClearColor(0, 0);
+  return renderer;
 }
 
 /** Some browsers say that they have a graphics card and let the processor draw, for example in a virtual machine. */

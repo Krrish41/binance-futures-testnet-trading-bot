@@ -112,22 +112,30 @@ button {
 /* ------------------------------------------------------- coin and relief */
 
 /* On a wide window the coin hangs in the right half for as long as the page is, and all words stay in the left one. */
-#scene,
 .coin,
 .ground {
   position: fixed;
 }
 
-#scene {
-  z-index: -1;
+/* Until the scene is ready, and where there is no graphics card, a still picture stands in the place of each canvas. */
+.coin > *,
+.ground :is(canvas, img) {
+  position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  pointer-events: none;
+}
+
+.coin > * {
+  object-fit: contain;
+}
+
+canvas,
+canvas[data-state="live"] + img {
   visibility: hidden;
 }
 
-#scene[data-state="live"] {
+canvas[data-state="live"] {
   visibility: visible;
 }
 
@@ -141,27 +149,17 @@ button {
   touch-action: pan-y;
 }
 
-.coin img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-
-#scene[data-state="live"] ~ .coin {
+canvas[data-state="live"] {
   cursor: grab;
 }
 
-#scene[data-state="live"] ~ .coin:active {
+canvas[data-state="live"]:active {
   cursor: grabbing;
 }
 
-/* The scene draws both in the same places. */
-#scene[data-state="live"] ~ :is(.coin, .ground) img {
-  visibility: hidden;
-}
-
+/* It lies at the lower edge along the whole page, and the words pass over it. */
 .ground {
+  z-index: -1;
   inset: auto 0 0;
   display: flex;
   justify-content: space-between;
@@ -170,19 +168,12 @@ button {
   padding: 0 var(--edge) 0.65rem;
   color: var(--color-soft);
   font-size: var(--size-small);
-  opacity: var(--ground, 1);
   pointer-events: none;
-}
-
-.ground img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
 }
 
 .ground span {
   position: relative;
+  opacity: var(--sides, 1);
 }
 
 /* ----------------------------------------------------------------- parts */
@@ -208,6 +199,11 @@ button {
   justify-content: center;
   padding-block: 17svh 21svh;
   outline-offset: -3px;
+}
+
+/* The last words of the page end above the relief. */
+.part:last-child {
+  padding-bottom: calc(var(--relief) + 2rem);
 }
 
 .words,
@@ -411,7 +407,8 @@ nav {
 .evidence,
 .shell {
   margin-top: 1rem;
-  background: rgb(2 36 26 / 62%);
+  /* Nearly solid, so that the relief passes behind the text without showing through. */
+  background: rgb(4 48 34 / 95%);
   border-radius: var(--round);
 }
 
@@ -665,15 +662,6 @@ pre {
     --words: 44rem;
   }
 
-  .market {
-    position: relative;
-  }
-
-  #scene,
-  .ground {
-    position: absolute;
-  }
-
   .coin {
     position: relative;
     inset: auto;
@@ -682,11 +670,6 @@ pre {
     height: auto;
     min-height: 10rem;
     margin-block: 1rem;
-  }
-
-  .coin img {
-    position: absolute;
-    inset: 0;
   }
 
   .words {
@@ -705,6 +688,10 @@ pre {
 
   .part + .part {
     padding-top: 0;
+  }
+
+  .part:last-child {
+    padding-bottom: calc(var(--relief) + 2rem);
   }
 
   .evidence {

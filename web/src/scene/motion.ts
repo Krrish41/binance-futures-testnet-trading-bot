@@ -25,20 +25,28 @@ export function swing({ place, speed }: Swing, goal: number, seconds: number): S
   };
 }
 
-/** One side of the coin belongs to each part of the page: 0 and 2 are the front, 1 is the back. */
-export interface Stop {
-  /** Where the part begins, in CSS pixels from the top of the page. */
-  at: number;
+/** What the coin and the relief show. Each part of the page has its own. */
+export interface View {
+  /** One side of the coin: 0 and 2 are the front, 1 is the back. */
   halfTurns: number;
+  /** Where the price stands in the relief, from 0 at the left edge of the window to 1. */
+  priceAt: number;
 }
 
-/** How far the coin is turned at this place of the page, in radians. It turns between two parts and rests where one begins. */
-export function turnAt(scrolled: number, stops: readonly Stop[]): number {
+export interface Stop extends View {
+  /** Where the part begins, in CSS pixels from the top of the page. */
+  at: number;
+}
+
+/** Coin and relief at this place of the page. Both move between two parts and rest where one begins. */
+export function viewAt(scrolled: number, stops: readonly Stop[]): View {
   const after = stops.findIndex(({ at }) => at > scrolled);
   const to = stops.at(after)!;
   const from = after > 0 ? stops[after - 1]! : to;
   const way = to === from ? 0 : Math.min(1, Math.max(0, ((scrolled - from.at) / (to.at - from.at) - 0.15) / 0.7));
-  return (from.halfTurns + (to.halfTurns - from.halfTurns) * way * way * (3 - 2 * way)) * Math.PI;
+  const share = way * way * (3 - 2 * way);
+  const between = (first: number, last: number) => first + (last - first) * share;
+  return { halfTurns: between(from.halfTurns, to.halfTurns), priceAt: between(from.priceAt, to.priceAt) };
 }
 
 const WINDOW_MS = 2000;

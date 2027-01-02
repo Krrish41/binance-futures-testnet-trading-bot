@@ -27,7 +27,6 @@
 
   <main>
     <section class="market" data-half-turns="0">
-      <canvas id="scene" aria-hidden="true"></canvas>
       <header class="top">
         <a class="name" href="/">Trial Strike</a>
         <nav aria-label="Main">
@@ -62,22 +61,23 @@
         </div>
       </div>
 
-      <div class="coin" id="coin" aria-hidden="true"><img src="/coin.webp" alt="" width="800" height="800" draggable="false"></div>
+      <div class="coin" id="coin" aria-hidden="true"><canvas id="scene"></canvas><img src="/coin.webp" alt="" width="800" height="800" draggable="false"></div>
       <div class="ground" id="ground" aria-hidden="true">
+        <canvas id="land"></canvas>
         <img src="/relief.webp" alt="" width="1920" height="224">
         <span>Buyers</span>
         <span>Sellers</span>
       </div>
     </section>
 
-    <section class="part" id="second" data-half-turns="1" tabindex="-1" aria-labelledby="second-title">
+    <section class="part" id="second" data-half-turns="1" data-price-at="0.28" tabindex="-1" aria-labelledby="second-title">
       <h2 id="second-title">Once a day, a real order</h2>
       <p class="lead">The Python tool behind this page sends it to the test exchange by itself. It buys on even days and sells on odd ones, whatever the market does.</p>
       <p class="figure"><strong id="tool-number"></strong> <span id="tool-note"></span></p>
       <p class="order"><strong id="tool-filled"></strong> <span id="tool-time"></span></p>
     </section>
 
-    <section class="part" id="steps" data-half-turns="1" aria-labelledby="steps-title">
+    <section class="part" id="steps" data-half-turns="1" data-price-at="0.5" aria-labelledby="steps-title">
       <h2 id="steps-title">Inside that second</h2>
       <p class="figure"><strong id="clock"></strong> <span>milliseconds from the look at the clock to the filled order</span></p>
       <div class="choice" role="tablist" aria-label="Steps of the order" id="stations">
@@ -94,7 +94,7 @@
       </div>
     </section>
 
-    <section class="part" id="terminal" data-half-turns="2" tabindex="-1" aria-labelledby="terminal-title">
+    <section class="part" id="terminal" data-half-turns="2" data-price-at="0.72" tabindex="-1" aria-labelledby="terminal-title">
       <h2 id="terminal-title">The same order as one command</h2>
       <p class="lead">The tool also works in your own terminal. With <code>--dry-run</code> it stops before sending and needs no key.</p>
       <div class="shell" id="shell">
