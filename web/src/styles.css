@@ -700,6 +700,25 @@ pre {
 }
 
 @media (max-width: 760px) {
+  /* On a phone the relief was a thin dark line across the words, and the room ended in an edge above the bar of the browser. */
+  :root {
+    --relief: 0rem;
+    --light: 58%;
+  }
+
+  body::before {
+    bottom: -8rem;
+    background: radial-gradient(circle at var(--coin-middle) var(--light), var(--color-green), var(--color-hall) 62%);
+  }
+
+  .ground {
+    display: none;
+  }
+
+  .part {
+    padding-top: 2.5rem;
+  }
+
   .wide {
     display: none !important;
   }
